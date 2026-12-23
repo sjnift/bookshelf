@@ -343,7 +343,7 @@ footer {
   <section class="tiles" id="overviewTiles" aria-label="Library overview"></section>
   <main id="mainContent"></main>
   <footer>
-    <span>Updated 23 Dec 2026, 19:12 IST · <a href="mobile.html">Phone version</a> · <button type="button" class="linkish" id="footSettingsBtn">Settings</button></span>
+    <span>Updated 23 Dec 2026, 19:20 IST · <a href="mobile.html">Phone version</a> · <button type="button" class="linkish" id="footSettingsBtn">Settings</button></span>
     <span class="mono">Drop a newer Bookshelf CSV anytime · Covers via Open Library</span>
   </footer>
 </div>
@@ -419,17 +419,60 @@ function shelfName(id) {
   return s ? s.name : 'General';
 }
 
+function normalizeImageLink(u) {
+  u = String(u || '').trim();
+  if (!u) return '';
+  if (u.startsWith('data:image/')) return u;
+  try {
+    const parsed = new URL(u);
+    if (parsed.hostname.includes('google.') && parsed.searchParams.get('imgurl')) {
+      return parsed.searchParams.get('imgurl');
+    }
+  } catch (e) {}
+  return u;
+}
 function proxyCover(u) {
-  if (!u || u.includes('wsrv.nl')) return u;
-  return `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=360&q=82&output=webp`;
+  if (!u || u.startsWith('data:') || u.includes('wsrv.nl')) return u;
+  if (u.includes('covers.openlibrary.org')) {
+    return `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=360&q=82&output=webp`;
+  }
+  return u;
 }
 function coverUrl(bOrIsbn, size = 'L') {
   if (bOrIsbn && typeof bOrIsbn === 'object') {
+    if (bOrIsbn.customCover) return proxyCover(normalizeImageLink(bOrIsbn.customCover));
     if (bOrIsbn.coverUrl) return proxyCover(bOrIsbn.coverUrl);
     bOrIsbn = bOrIsbn.isbn;
   }
   const clean = String(bOrIsbn || '').replace(/[^0-9Xx]/g, '');
   return clean ? proxyCover(`https://covers.openlibrary.org/b/isbn/${clean}-${size}.jpg?default=false`) : '';
+}
+function handleCoverErr(img) {
+  const src = img.getAttribute('src') || '';
+  if (!img.dataset.retried && src.startsWith('http') && !src.includes('wsrv.nl')) {
+    img.dataset.retried = '1';
+    img.src = `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=360&q=82&output=webp`;
+    return;
+  }
+  img.remove();
+}
+function compressImageFile(file, maxW, cb) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const scale = Math.min(1, maxW / (im.width || maxW));
+      const w = Math.max(1, Math.round(im.width * scale));
+      const h = Math.max(1, Math.round(im.height * scale));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(im, 0, 0, w, h);
+      cb(c.toDataURL('image/jpeg', 0.82));
+    };
+    im.onerror = () => cb(String(reader.result || ''));
+    im.src = String(reader.result || '');
+  };
+  reader.readAsDataURL(file);
 }
 
 function starsStr(r) {
@@ -452,7 +495,7 @@ function renderCoverHtml(b) {
   const url = coverUrl(b, 'L');
   const fb = fallbackCover(b);
   if (!url) return fb;
-  return `${fb}<img class="cover-img" src="${esc(url)}" alt="${esc(b.title)}" loading="lazy" referrerpolicy="no-referrer" style="position:absolute;inset:0" onload="if(this.naturalWidth<20)this.remove()" onerror="this.remove()">`;
+  return `${fb}<img class="cover-img" src="${esc(url)}" alt="${esc(b.title)}" loading="lazy" referrerpolicy="no-referrer" style="position:absolute;inset:0" onload="if(this.naturalWidth<20)this.remove()" onerror="handleCoverErr(this)">`;
 }
 
 function ownedBooks() { return state.books.filter(b => b.status !== 'wishlist'); }
@@ -921,6 +964,16 @@ function openDetail(id) {
           </div>`}
       </div>` : ''}
 
+      <div class="gcard">
+        <div class="k">Custom Cover (Paste Image Link or Upload)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+          <input id="dCoverUrl" type="url" placeholder="Paste Google image link or direct image URL…" value="${esc(b.customCover && !b.customCover.startsWith('data:') ? b.customCover : '')}" style="flex:1;min-width:190px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)">
+          <button type="button" class="btn small primary" onclick="applyCustomCoverUrl('${esc(b.id)}')">Apply URL</button>
+          <label class="btn small" style="cursor:pointer">Upload photo<input type="file" accept="image/*" hidden onchange="uploadCustomCover('${esc(b.id)}', this)"></label>
+          ${b.customCover ? `<button type="button" class="btn small danger" onclick="resetCustomCover('${esc(b.id)}')">Reset</button>` : ''}
+        </div>
+      </div>
+
       <div class="field">
         <label>Personal Notes &amp; Review</label>
         <textarea id="dReview" rows="2">${esc(b.review || '')}</textarea>
@@ -964,6 +1017,7 @@ function openForm(editId = null, defaultStatus = 'unread') {
         <div class="field"><label>Format</label><select id="fFormat">${['Paperback','Hardcover','Ebook'].map(f=>`<option value="${f}" ${(b?.format||'Paperback')===f?'selected':''}>${f}</option>`).join('')}</select></div>
         <div class="field"><label>Series</label><input id="fSeries" value="${esc(b?.series || '')}"></div>
         <div class="field"><label>Rack Location</label><input id="fLoc" placeholder="Study · Top Shelf" value="${esc(b?.location || '')}"></div>
+        <div class="field full"><label>Custom Cover Image URL (optional)</label><input id="fCover" type="url" placeholder="Paste Google image link or direct cover URL…" value="${esc(b?.customCover && !b.customCover.startsWith('data:') ? b.customCover : '')}"></div>
         <div class="field full" style="display:flex;justify-content:flex-end;gap:8px;padding-top:6px">
           <button type="button" class="btn" onclick="dlg.close()">Cancel</button>
           <button type="submit" class="btn primary">Save Book</button>
@@ -988,7 +1042,8 @@ function openForm(editId = null, defaultStatus = 'unread') {
       status,
       format: document.getElementById('fFormat').value,
       series: document.getElementById('fSeries').value.trim(),
-      location: document.getElementById('fLoc').value.trim()
+      location: document.getElementById('fLoc').value.trim(),
+      customCover: normalizeImageLink(document.getElementById('fCover').value) || (b?.customCover?.startsWith('data:') ? b.customCover : '')
     };
     if (b) {
       Object.assign(b, data);
@@ -1105,6 +1160,28 @@ function markReturned(id, reopen = false) {
   state.lendingHistory.unshift({ bookTitle: b.title, borrower: b.lentTo, lentDate: b.lentDate, returnedDate: new Date().toISOString().slice(0, 10) });
   b.lentTo = ''; b.lentDate = ''; b.lentNote = '';
   save(); if (reopen) openDetail(id); render(); toast('Marked returned.');
+}
+function applyCustomCoverUrl(id) {
+  const b = state.books.find(x => String(x.id) === String(id));
+  const raw = document.getElementById('dCoverUrl').value.trim();
+  if (!b || !raw) return toast('Paste an image URL first.');
+  b.customCover = normalizeImageLink(raw);
+  save(); openDetail(id); render(); toast('Custom cover updated.');
+}
+function uploadCustomCover(id, input) {
+  const f = input.files && input.files[0];
+  const b = state.books.find(x => String(x.id) === String(id));
+  if (!b || !f) return;
+  compressImageFile(f, 420, dataUrl => {
+    b.customCover = dataUrl;
+    save(); openDetail(id); render(); toast('Cover image uploaded.');
+  });
+}
+function resetCustomCover(id) {
+  const b = state.books.find(x => String(x.id) === String(id));
+  if (!b) return;
+  delete b.customCover;
+  save(); openDetail(id); render(); toast('Restored default cover.');
 }
 function saveReview(id) {
   const b = state.books.find(x => String(x.id) === String(id));

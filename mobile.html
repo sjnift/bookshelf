@@ -244,12 +244,52 @@ function save() {
 }
 function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.hidden = false; clearTimeout(window._mt); window._mt = setTimeout(() => t.hidden = true, 2400); }
-function proxyCover(u) { return (!u || u.includes('wsrv.nl')) ? u : `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=320&q=80&output=webp`; }
-function coverUrl(b) { if (b && b.coverUrl) return proxyCover(b.coverUrl); const c = String((b&&b.isbn)||'').replace(/[^0-9Xx]/g,''); return c ? proxyCover(`https://covers.openlibrary.org/b/isbn/${c}-M.jpg?default=false`) : ''; }
+function normImgM(u) {
+  u = String(u || '').trim();
+  if (!u || u.startsWith('data:image/')) return u;
+  try { const p = new URL(u); if (p.hostname.includes('google.') && p.searchParams.get('imgurl')) return p.searchParams.get('imgurl'); } catch (e) {}
+  return u;
+}
+function proxyCover(u) {
+  if (!u || u.startsWith('data:') || u.includes('wsrv.nl')) return u;
+  return u.includes('covers.openlibrary.org') ? `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=320&q=80&output=webp` : u;
+}
+function coverUrl(b) {
+  if (b && b.customCover) return proxyCover(normImgM(b.customCover));
+  if (b && b.coverUrl) return proxyCover(b.coverUrl);
+  const c = String((b&&b.isbn)||'').replace(/[^0-9Xx]/g,'');
+  return c ? proxyCover(`https://covers.openlibrary.org/b/isbn/${c}-M.jpg?default=false`) : '';
+}
+function errCovM(img) {
+  const s = img.getAttribute('src') || '';
+  if (!img.dataset.retried && s.startsWith('http') && !s.includes('wsrv.nl')) {
+    img.dataset.retried = '1';
+    img.src = `https://wsrv.nl/?url=${encodeURIComponent(s)}&w=320&q=80&output=webp`;
+    return;
+  }
+  img.remove();
+}
+function compressImgM(file, cb) {
+  const r = new FileReader();
+  r.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const sc = Math.min(1, 400 / (im.width || 400));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.width * sc));
+      c.height = Math.max(1, Math.round(im.height * sc));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      cb(c.toDataURL('image/jpeg', 0.8));
+    };
+    im.onerror = () => cb(String(r.result || ''));
+    im.src = String(r.result || '');
+  };
+  r.readAsDataURL(file);
+}
 function posterHtml(b) {
   const fb = `<div class="poster-fb"><div class="t">${esc(b.title)}</div><div class="a">${esc(b.author)}</div></div>`;
   const u = coverUrl(b);
-  return u ? `${fb}<img src="${esc(u)}" alt="${esc(b.title)}" loading="lazy" referrerpolicy="no-referrer" style="position:absolute;inset:0" onload="if(this.naturalWidth<20)this.remove()" onerror="this.remove()">` : fb;
+  return u ? `${fb}<img src="${esc(u)}" alt="${esc(b.title)}" loading="lazy" referrerpolicy="no-referrer" style="position:absolute;inset:0" onload="if(this.naturalWidth<20)this.remove()" onerror="errCovM(this)">` : fb;
 }
 function owned() { return state.books.filter(b => b.status !== 'wishlist'); }
 function shelfName(id) { return (state.shelves.find(s => s.id === id) || {}).name || 'General'; }
@@ -370,7 +410,7 @@ function renderMore(sc) {
         <button type="button" class="nav-pill" onclick="exportJsonM()">Export JSON</button>
         <a class="nav-pill" href="desktop.html">Desktop version</a>
       </div>
-      <div class="mono" style="font-size:11.5px;color:var(--muted)">Updated 23 Dec 2026, 19:12 IST</div>
+      <div class="mono" style="font-size:11.5px;color:var(--muted)">Updated 23 Dec 2026, 19:20 IST</div>
     </div>`;
 }
 
@@ -400,6 +440,17 @@ function openSheet(id) {
         <div style="display:flex;gap:8px">
           <input id="mPg" type="number" min="0" max="${b.pages || 5000}" value="${b.currentPage || 0}" style="flex:1">
           <button type="button" class="nav-pill green" onclick="logPgM('${esc(b.id)}')">Log</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Custom Cover (Paste Link or Upload)</label>
+        <div style="display:flex;gap:6px">
+          <input id="mCovUrl" type="url" placeholder="Paste Google image link…" value="${esc(b.customCover && !b.customCover.startsWith('data:') ? b.customCover : '')}" style="flex:1;min-width:0">
+          <button type="button" class="nav-pill green" onclick="setCovUrlM('${esc(b.id)}')">Apply</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:4px">
+          <label class="nav-pill" style="cursor:pointer">Upload photo<input type="file" accept="image/*" hidden onchange="uploadCovM('${esc(b.id)}', this)"></label>
+          ${b.customCover ? `<button type="button" class="nav-pill" style="color:var(--danger)" onclick="resetCovM('${esc(b.id)}')">Reset cover</button>` : ''}
         </div>
       </div>
       <div class="field">
@@ -436,6 +487,23 @@ function openAddSheet() {
   });
 }
 
+function setCovUrlM(id) {
+  const b = state.books.find(x => String(x.id)===String(id));
+  const u = document.getElementById('mCovUrl').value.trim();
+  if (!b || !u) return toast('Paste an image URL.');
+  b.customCover = normImgM(u); save(); openSheet(id); render(); toast('Cover updated.');
+}
+function uploadCovM(id, inp) {
+  const f = inp.files && inp.files[0];
+  const b = state.books.find(x => String(x.id)===String(id));
+  if (!b || !f) return;
+  compressImgM(f, dataUrl => { b.customCover = dataUrl; save(); openSheet(id); render(); toast('Cover uploaded.'); });
+}
+function resetCovM(id) {
+  const b = state.books.find(x => String(x.id)===String(id));
+  if (!b) return;
+  delete b.customCover; save(); openSheet(id); render(); toast('Default cover restored.');
+}
 function setShelfM(s) { state.shelf = s; render(); }
 function setStM(id, st) { const b = state.books.find(x => String(x.id)===String(id)); if (!b) return; b.status = st; if (st==='finished') b.currentPage = b.pages || b.currentPage; save(); openSheet(id); render(); }
 function logPgM(id) { const b = state.books.find(x => String(x.id)===String(id)); if (!b) return; b.currentPage = parseInt(document.getElementById('mPg').value,10)||0; if (b.pages && b.currentPage >= b.pages) b.status='finished'; else if (b.currentPage > 0 && b.status==='unread') b.status='reading'; save(); openSheet(id); render(); toast('Saved.'); }
