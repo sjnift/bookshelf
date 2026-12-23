@@ -343,7 +343,7 @@ footer {
   <section class="tiles" id="overviewTiles" aria-label="Library overview"></section>
   <main id="mainContent"></main>
   <footer>
-    <span>Updated 23 Dec 2026, 19:20 IST · <a href="mobile.html">Phone version</a> · <button type="button" class="linkish" id="footSettingsBtn">Settings</button></span>
+    <span>Updated 23 Dec 2026, 19:30 IST · <a href="mobile.html">Phone version</a> · <button type="button" class="linkish" id="footSettingsBtn">Settings</button></span>
     <span class="mono">Drop a newer Bookshelf CSV anytime · Covers via Open Library</span>
   </footer>
 </div>
@@ -967,7 +967,7 @@ function openDetail(id) {
       <div class="gcard">
         <div class="k">Custom Cover (Paste Image Link or Upload)</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-          <input id="dCoverUrl" type="url" placeholder="Paste Google image link or direct image URL…" value="${esc(b.customCover && !b.customCover.startsWith('data:') ? b.customCover : '')}" style="flex:1;min-width:190px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)">
+          <input id="dCoverUrl" type="text" placeholder="Paste Google image link or direct image URL…" value="${esc(b.customCover && !b.customCover.startsWith('data:') ? b.customCover : '')}" style="flex:1;min-width:190px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)">
           <button type="button" class="btn small primary" onclick="applyCustomCoverUrl('${esc(b.id)}')">Apply URL</button>
           <label class="btn small" style="cursor:pointer">Upload photo<input type="file" accept="image/*" hidden onchange="uploadCustomCover('${esc(b.id)}', this)"></label>
           ${b.customCover ? `<button type="button" class="btn small danger" onclick="resetCustomCover('${esc(b.id)}')">Reset</button>` : ''}
@@ -986,7 +986,7 @@ function openDetail(id) {
         </div>
       </div>
     </div>`;
-  dlg.showModal();
+  if (!dlg.open) dlg.showModal();
 }
 
 function openForm(editId = null, defaultStatus = 'unread') {
@@ -1017,14 +1017,14 @@ function openForm(editId = null, defaultStatus = 'unread') {
         <div class="field"><label>Format</label><select id="fFormat">${['Paperback','Hardcover','Ebook'].map(f=>`<option value="${f}" ${(b?.format||'Paperback')===f?'selected':''}>${f}</option>`).join('')}</select></div>
         <div class="field"><label>Series</label><input id="fSeries" value="${esc(b?.series || '')}"></div>
         <div class="field"><label>Rack Location</label><input id="fLoc" placeholder="Study · Top Shelf" value="${esc(b?.location || '')}"></div>
-        <div class="field full"><label>Custom Cover Image URL (optional)</label><input id="fCover" type="url" placeholder="Paste Google image link or direct cover URL…" value="${esc(b?.customCover && !b.customCover.startsWith('data:') ? b.customCover : '')}"></div>
+        <div class="field full"><label>Custom Cover Image URL (optional)</label><input id="fCover" type="text" placeholder="Paste Google image link or direct cover URL…" value="${esc(b?.customCover && !b.customCover.startsWith('data:') ? b.customCover : '')}"></div>
         <div class="field full" style="display:flex;justify-content:flex-end;gap:8px;padding-top:6px">
           <button type="button" class="btn" onclick="dlg.close()">Cancel</button>
           <button type="submit" class="btn primary">Save Book</button>
         </div>
       </form>
     </div>`;
-  dlg.showModal();
+  if (!dlg.open) dlg.showModal();
 
   document.getElementById('bookForm').addEventListener('submit', e => {
     e.preventDefault();
@@ -1105,7 +1105,7 @@ function openQuoteDialog() {
       <div class="field"><label>Page</label><input id="qPg" type="number" min="1"></div>
       <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" onclick="dlg.close()">Cancel</button><button type="submit" class="btn primary">Save</button></div>
     </form>`;
-  dlg.showModal();
+  if (!dlg.open) dlg.showModal();
   document.getElementById('qForm').addEventListener('submit', e => {
     e.preventDefault();
     const b = state.books.find(x => String(x.id) === String(document.getElementById('qBook').value));
