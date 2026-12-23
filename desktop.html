@@ -343,7 +343,7 @@ footer {
   <section class="tiles" id="overviewTiles" aria-label="Library overview"></section>
   <main id="mainContent"></main>
   <footer>
-    <span>Updated 23 Dec 2026, 17:18 IST · <a href="mobile.html">Phone version</a> · <button type="button" class="linkish" id="footSettingsBtn">Settings</button></span>
+    <span>Updated 23 Dec 2026, 17:32 IST · <a href="mobile.html">Phone version</a> · <button type="button" class="linkish" id="footSettingsBtn">Settings</button></span>
     <span class="mono">Drop a newer Bookshelf CSV anytime · Covers via Open Library</span>
   </footer>
 </div>
@@ -378,7 +378,8 @@ function load() {
     if (raw) {
       const p = JSON.parse(raw);
       if (p && Array.isArray(p.books) && p.books.length) {
-        state.books = p.books;
+        const initMap = Object.fromEntries((INITIAL.books || []).map(x => [String(x.id), x.coverUrl || '']));
+        state.books = p.books.map(b => (!b.coverUrl && initMap[String(b.id)]) ? Object.assign({}, b, { coverUrl: initMap[String(b.id)] }) : b);
         state.shelves = Array.isArray(p.shelves) && p.shelves.length ? p.shelves : JSON.parse(JSON.stringify(INITIAL.shelves));
         state.lendingHistory = Array.isArray(p.lendingHistory) ? p.lendingHistory : [];
         state.goal = Object.assign(state.goal, p.goal || {});
@@ -418,8 +419,12 @@ function shelfName(id) {
   return s ? s.name : 'General';
 }
 
-function coverUrl(isbn, size = 'L') {
-  const clean = String(isbn || '').replace(/[^0-9Xx]/g, '');
+function coverUrl(bOrIsbn, size = 'L') {
+  if (bOrIsbn && typeof bOrIsbn === 'object') {
+    if (bOrIsbn.coverUrl) return bOrIsbn.coverUrl;
+    bOrIsbn = bOrIsbn.isbn;
+  }
+  const clean = String(bOrIsbn || '').replace(/[^0-9Xx]/g, '');
   return clean ? `https://covers.openlibrary.org/b/isbn/${clean}-${size}.jpg?default=false` : '';
 }
 
@@ -440,10 +445,10 @@ function fallbackCover(b) {
 }
 
 function renderCoverHtml(b) {
-  const url = coverUrl(b.isbn, 'L');
+  const url = coverUrl(b, 'L');
   const fb = fallbackCover(b);
   if (!url) return fb;
-  return `<img class="cover-img" src="${url}" alt="${esc(b.title)}" loading="lazy" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(fb)}">`;
+  return `${fb}<img class="cover-img" src="${esc(url)}" alt="${esc(b.title)}" loading="lazy" referrerpolicy="no-referrer" style="position:absolute;inset:0" onload="if(this.naturalWidth<20)this.remove()" onerror="this.remove()">`;
 }
 
 function ownedBooks() { return state.books.filter(b => b.status !== 'wishlist'); }
@@ -587,7 +592,7 @@ function renderLibrary(main) {
           ${list.map(b => `
             <tr onclick="openDetail('${esc(b.id)}')">
               <td><div style="display:flex;align-items:center;gap:12px">
-                ${coverUrl(b.isbn, 'S') ? `<img class="mini-thumb" src="${coverUrl(b.isbn, 'S')}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
+                ${coverUrl(b, 'S') ? `<img class="mini-thumb" src="${coverUrl(b, 'S')}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
                 <div><div style="font-weight:600">${esc(b.title)}</div><div class="muted" style="font-size:12.5px">${esc(b.author)}${b.translators ? ' · tr. ' + esc(b.translators) : ''}</div></div>
               </div></td>
               <td class="muted" style="font-size:12.5px">${esc(b.publisher || '—')}<br><span class="mono" style="font-size:11px">${esc(b.format || '')} ${b.year ? '· ' + b.year : ''}</span></td>
