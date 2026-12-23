@@ -1,31 +1,32 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ex Libris — Personal Book Library</title>
+<meta name="description" content="Personal physical book library catalogue, reading tracker, lending log, and shelf archive.">
 <meta name="theme-color" content="#141017">
-<meta name="description" content="Physical book library, shelves, reading progress, quotes, lending log and stats.">
-<title>Ex Libris — Physical Book Library</title>
-<script>
-  var phone = matchMedia("(max-width: 700px)").matches || /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent);
-  location.replace((phone ? "mobile.html" : "desktop.html") + location.hash);
-</script>
+<meta property="og:title" content="Ex Libris — Personal Book Library">
+<meta property="og:description" content="A private physical book library catalogue with custom shelves, spine view, lending tracker, and cloud sync.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sjnift.github.io/bookshelf/">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
-  body {
-    margin: 0;
-    background: #141017;
-    color: #F3EEF4;
-    font: 16px/1.5 system-ui, -apple-system, sans-serif;
-    display: grid;
-    place-items: center;
-    min-height: 100vh;
-  }
-  a { color: #E6B65A; text-decoration: none; }
-  a:hover { text-decoration: underline; }
+  html, body { margin: 0; height: 100%; background: #141017; color: #F3EEF4; font-family: system-ui, sans-serif; display: grid; place-items: center; }
+  a { color: #E6B65A; }
 </style>
+<script>
+  (function () {
+    const mobile = window.matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent);
+    const target = (mobile ? 'mobile.html' : 'desktop.html') + (location.search || '') + (location.hash || '');
+    location.replace(target);
+  })();
+</script>
 </head>
 <body>
-  <p>Opening Ex Libris… <a href="desktop.html">Desktop</a> · <a href="mobile.html">Phone</a></p>
+  <noscript>
+    <p>Open <a href="desktop.html">Desktop Library</a> or <a href="mobile.html">Phone Library</a>.</p>
+  </noscript>
 </body>
 </html>

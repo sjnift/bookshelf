@@ -9,7 +9,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
-<script src="books.js?v=3"></script>
+<meta property="og:title" content="Ex Libris — Physical Book Library">
+<meta property="og:description" content="Private physical book library catalogue, reading tracker, lending log, and cloud sync.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sjnift.github.io/bookshelf/">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="books.js?v=6"></script>
+<script src="sync.js?v=6"></script>
 <style>
 :root {
   --bg: #141017;
@@ -303,6 +310,16 @@ footer {
   border-top: 1px solid var(--line); padding-block: 24px 40px; color: var(--muted); font-size: 13px;
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
 }
+
+.sync-pill { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; }
+.sync-dot { width:7px; height:7px; border-radius:999px; background:var(--muted); display:inline-block; }
+.sync-dot.synced { background:#34D399; }
+.sync-dot.syncing { background:#E6B65A; }
+.sync-dot.error { background:#F87171; }
+.triage-bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 14px; border:1px solid var(--gold); border-radius:10px; background:var(--surface); margin-bottom:14px; }
+.triage-row { display:grid; grid-template-columns:28px minmax(0,1fr) 120px 130px 90px; gap:10px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); font-size:13.5px; }
+.triage-row:hover { background:var(--surface); }
+
 </style>
 </head>
 <body>
@@ -321,6 +338,7 @@ footer {
         <button type="button" class="btn" data-nav="lending">Lent</button>
         <button type="button" class="btn" data-nav="stats">Stats</button>
         <button type="button" class="btn" data-nav="settings">Settings</button>
+        <button type="button" class="btn sync-pill" id="syncBadge" onclick="openCloudDialog()"><span class="sync-dot" id="syncDot"></span><span id="syncText">Cloud Sync</span></button>
         <button type="button" class="btn primary" id="btnImportTop">Import CSV</button>
         <input id="csvInput" type="file" accept=".csv,.json,text/csv,application/json" hidden>
       </div>
@@ -343,7 +361,7 @@ footer {
   <section class="tiles" id="overviewTiles" aria-label="Library overview"></section>
   <main id="mainContent"></main>
   <footer>
-    <span>Updated 23 Dec 2026, 19:30 IST · <a href="mobile.html">Phone version</a> · <button type="button" class="linkish" id="footSettingsBtn">Settings</button></span>
+    <span>Updated 23 Dec 2026, 20:00 IST · <a href="mobile.html">Phone version</a> · <a href="https://sjnift.github.io/bogie1946/" target="_blank" rel="noopener">Credits Roll</a> · <button type="button" class="linkish" id="footSettingsBtn">Settings</button></span>
     <span class="mono">Drop a newer Bookshelf CSV anytime · Covers via Open Library</span>
   </footer>
 </div>
@@ -365,6 +383,8 @@ let state = {
   goal: { year: 2026, target: 12 },
   nav: 'library',
   viewMode: 'grid',
+  triageMode: false,
+  selectedIds: new Set(),
   filterShelf: 'all',
   filterStatus: 'all',
   filterFormat: 'all',
@@ -391,15 +411,21 @@ function load() {
   state.shelves = JSON.parse(JSON.stringify(INITIAL.shelves));
 }
 
+function getPayload() {
+  return {
+    books: state.books,
+    shelves: state.shelves,
+    lendingHistory: state.lendingHistory,
+    goal: state.goal
+  };
+}
 function save() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      books: state.books,
-      shelves: state.shelves,
-      lendingHistory: state.lendingHistory,
-      goal: state.goal
-    }));
-  } catch (e) {}
+  const payload = getPayload();
+  if (window.ExSync) {
+    ExSync.persistLocal(payload);
+  } else {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); } catch (e) { toast('Storage full—export a backup.'); }
+  }
 }
 
 function esc(s) {
@@ -592,6 +618,43 @@ function renderLibrary(main) {
   let bodyHtml = '';
   if (!list.length) {
     bodyHtml = `<div class="gcard"><div class="k">No matches</div><p>No books match your current filter. Try clearing the search or switching shelves.</p></div>`;
+  } else if (state.triageMode) {
+    const selCount = state.selectedIds.size;
+    bodyHtml = `
+      <div class="triage-bar">
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13px">
+          <input type="checkbox" ${list.length && list.every(b=>state.selectedIds.has(String(b.id))) ? 'checked' : ''} onchange="toggleSelectAllTriage(this.checked)">
+          <strong>${selCount}</strong> selected
+        </label>
+        <select id="tBulkStatus" class="select-pill">
+          <option value="">Set status…</option>
+          <option value="unread">Unread</option>
+          <option value="reading">Reading</option>
+          <option value="finished">Finished</option>
+          <option value="paused">Paused</option>
+          <option value="dnf">DNF</option>
+          <option value="wishlist">Wishlist</option>
+        </select>
+        <select id="tBulkShelf" class="select-pill">
+          <option value="">Move to shelf…</option>
+          ${state.shelves.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}
+        </select>
+        <input id="tBulkLoc" class="search-input" style="max-width:170px;border-radius:8px;padding:5px 10px" placeholder="Rack location…">
+        <button type="button" class="btn small primary" onclick="applyBulkTriage()">Apply to selected</button>
+      </div>
+      <div>
+        ${list.map(b => `
+          <div class="triage-row">
+            <input type="checkbox" ${state.selectedIds.has(String(b.id))?'checked':''} onchange="toggleTriageId('${esc(b.id)}',this.checked)">
+            <div style="min-width:0;cursor:pointer" onclick="openDetail('${esc(b.id)}')">
+              <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.title)}</div>
+              <div class="muted" style="font-size:12px">${esc(b.author)}${b.location ? ' · ' + esc(b.location) : ''}</div>
+            </div>
+            <button type="button" class="chip" onclick="cycleStatusQuick('${esc(b.id)}')">${esc(b.status)}</button>
+            <span class="muted" style="font-size:12.5px">${esc(shelfName(b.shelfId))}</span>
+            <span class="mono muted" style="font-size:12px;text-align:right">${b.pages ? b.pages + 'p' : '—'}</span>
+          </div>`).join('')}
+      </div>`;
   } else if (vm === 'grid') {
     bodyHtml = `<div class="cover-grid">` + list.map(b => {
       const pct = b.pages ? Math.min(100, Math.round(((b.currentPage || 0) / b.pages) * 100)) : 0;
@@ -672,6 +735,8 @@ function renderLibrary(main) {
               <option value="unread" ${state.filterStatus==='unread'?'selected':''}>Unread</option>
               <option value="reading" ${state.filterStatus==='reading'?'selected':''}>Reading</option>
               <option value="finished" ${state.filterStatus==='finished'?'selected':''}>Finished</option>
+              <option value="paused" ${state.filterStatus==='paused'?'selected':''}>Paused</option>
+              <option value="dnf" ${state.filterStatus==='dnf'?'selected':''}>DNF</option>
             </select>
             <select class="select-pill" onchange="setSort(this.value)">
               <option value="added_desc" ${state.sortBy==='added_desc'?'selected':''}>Recently added</option>
@@ -682,6 +747,8 @@ function renderLibrary(main) {
               <option value="year_desc" ${state.sortBy==='year_desc'?'selected':''}>Newest edition</option>
               <option value="rating_desc" ${state.sortBy==='rating_desc'?'selected':''}>Highest rated</option>
             </select>
+            <button type="button" class="btn small" onclick="openNextReadPicker()">Pick next</button>
+            <button type="button" class="btn small ${state.triageMode?'primary':''}" onclick="toggleTriage()">${state.triageMode?'Done triage':'Bulk triage'}</button>
             <div class="seg">
               <button type="button" class="${vm==='grid'?'on':''}" onclick="setView('grid')">Covers</button>
               <button type="button" class="${vm==='shelf'?'on':''}" onclick="setView('shelf')">Spines</button>
@@ -853,6 +920,21 @@ function renderStats(main) {
       <div class="credit-body">${barList(byShelf)}</div>
     </section>
     <section class="credit">
+      <div class="role"><h2>Publication Decades</h2><p class="hint">Edition years across your physical library.</p></div>
+      <div class="credit-body">
+        ${(() => {
+          const dec = {};
+          owned.forEach(b => {
+            const y = parseInt(b.year, 10);
+            if (y >= 1800 && y <= 2035) { const k = Math.floor(y / 10) * 10 + 's'; dec[k] = (dec[k] || 0) + 1; }
+          });
+          const rows = Object.entries(dec).sort((a,b) => a[0].localeCompare(b[0]));
+          const mx = Math.max(1, ...rows.map(r => r[1]));
+          return rows.map(([k,v]) => `<div class="bar-row"><span class="mono">${k}</span><div class="bar-bg"><div class="bar-fg" style="width:${(v/mx)*100}%"></div></div><span class="mono" style="text-align:right">${v}</span></div>`).join('') || '<p class="muted">No publication years recorded.</p>';
+        })()}
+      </div>
+    </section>
+    <section class="credit">
       <div class="role"><h2>Extremes</h2><p class="hint">Longest and shortest physical volumes.</p></div>
       <div class="credit-body" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px">
         <div class="gcard">
@@ -868,7 +950,24 @@ function renderStats(main) {
 }
 
 function renderSettings(main) {
+  const cfg = window.ExSync ? ExSync.getConfig() : null;
+  const pub = window.ExSync ? ExSync.getPub() : null;
   main.innerHTML = `
+    <section class="credit">
+      <div class="role"><h2>Cloud Sync (GitHub)</h2><p class="hint">Encrypted sync stored in your own repo, just like Credits Roll. Set up once on desktop, then unlock on phone with only your password.</p></div>
+      <div class="credit-body">
+        <div class="gcard" style="gap:10px">
+          <div class="k">${cfg ? 'Connected · ' + esc(cfg.repo) : 'Not connected yet'}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <button type="button" class="btn primary" onclick="openCloudDialog()">${cfg ? 'Manage Cloud Sync' : 'Set up / Unlock Cloud Sync'}</button>
+            ${cfg ? `<button type="button" class="btn" onclick="syncNowUI()">Sync now</button>` : ''}
+            ${pub?.token ? `<button type="button" class="btn" onclick="publishPublicUI()">Publish to public books.js</button>` : ''}
+            <button type="button" class="btn" onclick="ExSync.downloadBooksJs()">Download books.js</button>
+          </div>
+          <p class="muted" style="margin:0;font-size:13px">${cfg ? 'Status: ' + esc(ExSync.lastNote || 'Connected') + ' · Edits auto-sync across devices.' : 'Your library is encrypted in your browser with AES-GCM before leaving your device. Zero third-party servers.'}</p>
+        </div>
+      </div>
+    </section>
     <section class="credit">
       <div class="role"><h2>Import &amp; Export</h2><p class="hint">Drop a newer Bookshelf or Goodreads CSV anytime.</p></div>
       <div class="credit-body">
@@ -928,7 +1027,7 @@ function openDetail(id) {
             Added ${esc(b.addedAt || '—')}
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:4px">
-            ${['unread','reading','finished','wishlist'].map(st => `<button type="button" class="chip" aria-pressed="${b.status===st}" onclick="setBookStatus('${esc(b.id)}','${st}')">${st}</button>`).join('')}
+            ${['unread','reading','finished','paused','dnf','wishlist'].map(st => `<button type="button" class="chip" aria-pressed="${b.status===st}" onclick="setBookStatus('${esc(b.id)}','${st}')">${st}</button>`).join('')}
           </div>
           <div style="display:flex;align-items:center;gap:10px">
             <span class="mono muted" style="font-size:12px">RATING</span>
@@ -965,6 +1064,14 @@ function openDetail(id) {
       </div>` : ''}
 
       <div class="gcard">
+        <div class="k">Rereads${(b.rereads && b.rereads.length) ? ' · ' + b.rereads.length + ' logged' : ''}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+          <span class="mono muted" style="font-size:12.5px">${(b.rereads && b.rereads.length) ? b.rereads.map(esc).join(' · ') : 'No rereads logged yet.'}</span>
+          <button type="button" class="btn small" onclick="logReread('${esc(b.id)}')">+ Log reread today</button>
+        </div>
+      </div>
+
+      <div class="gcard">
         <div class="k">Custom Cover (Paste Image Link or Upload)</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
           <input id="dCoverUrl" type="text" placeholder="Paste Google image link or direct image URL…" value="${esc(b.customCover && !b.customCover.startsWith('data:') ? b.customCover : '')}" style="flex:1;min-width:190px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)">
@@ -987,6 +1094,7 @@ function openDetail(id) {
       </div>
     </div>`;
   if (!dlg.open) dlg.showModal();
+  if (location.hash !== '#book=' + b.id) history.replaceState(null, '', '#book=' + encodeURIComponent(b.id));
 }
 
 function openForm(editId = null, defaultStatus = 'unread') {
@@ -1013,7 +1121,7 @@ function openForm(editId = null, defaultStatus = 'unread') {
         <div class="field"><label>Year</label><input id="fYear" type="number" value="${esc(b?.year || '')}"></div>
         <div class="field"><label>Pages</label><input id="fPages" type="number" value="${esc(b?.pages || '')}"></div>
         <div class="field"><label>Shelf</label><select id="fShelf">${state.shelves.map(s=>`<option value="${esc(s.id)}" ${(b?.shelfId||state.filterShelf)===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></div>
-        <div class="field"><label>Status</label><select id="fStatus">${['unread','reading','finished','wishlist'].map(st=>`<option value="${st}" ${(b?.status||defaultStatus)===st?'selected':''}>${st}</option>`).join('')}</select></div>
+        <div class="field"><label>Status</label><select id="fStatus">${['unread','reading','finished','paused','dnf','wishlist'].map(st=>`<option value="${st}" ${(b?.status||defaultStatus)===st?'selected':''}>${st}</option>`).join('')}</select></div>
         <div class="field"><label>Format</label><select id="fFormat">${['Paperback','Hardcover','Ebook'].map(f=>`<option value="${f}" ${(b?.format||'Paperback')===f?'selected':''}>${f}</option>`).join('')}</select></div>
         <div class="field"><label>Series</label><input id="fSeries" value="${esc(b?.series || '')}"></div>
         <div class="field"><label>Rack Location</label><input id="fLoc" placeholder="Study · Top Shelf" value="${esc(b?.location || '')}"></div>
@@ -1355,8 +1463,227 @@ window.addEventListener('drop', e => {
   if (e.dataTransfer.files && e.dataTransfer.files[0]) importFile(e.dataTransfer.files[0]);
 });
 
+
+/* ---------- v6: Triage, Rereads, Next Read Picker, Cloud Sync UI, Shortcuts & Deep Links ---------- */
+function toggleTriage() {
+  state.triageMode = !state.triageMode;
+  if (!state.triageMode) state.selectedIds.clear();
+  render();
+}
+function toggleTriageId(id, checked) {
+  if (checked) state.selectedIds.add(String(id));
+  else state.selectedIds.delete(String(id));
+  renderLibrary(document.getElementById('mainContent'));
+}
+function toggleSelectAllTriage(checked) {
+  const list = filteredBooks();
+  if (checked) list.forEach(b => state.selectedIds.add(String(b.id)));
+  else state.selectedIds.clear();
+  renderLibrary(document.getElementById('mainContent'));
+}
+function cycleStatusQuick(id) {
+  const b = state.books.find(x => String(x.id) === String(id));
+  if (!b) return;
+  const order = ['unread', 'reading', 'finished', 'paused', 'dnf'];
+  const nxt = order[(order.indexOf(b.status) + 1) % order.length];
+  b.status = nxt;
+  if (nxt === 'finished') b.currentPage = b.pages || b.currentPage;
+  save(); render();
+}
+function applyBulkTriage() {
+  if (!state.selectedIds.size) return toast('Select at least one book first.');
+  const st = document.getElementById('tBulkStatus').value;
+  const sh = document.getElementById('tBulkShelf').value;
+  const loc = document.getElementById('tBulkLoc').value.trim();
+  if (!st && !sh && !loc) return toast('Pick a status, shelf, or rack location to apply.');
+  let n = 0;
+  state.books.forEach(b => {
+    if (!state.selectedIds.has(String(b.id))) return;
+    if (st) { b.status = st; if (st === 'finished') b.currentPage = b.pages || b.currentPage; }
+    if (sh) b.shelfId = sh;
+    if (loc) b.location = loc;
+    n++;
+  });
+  state.selectedIds.clear();
+  save(); render(); toast(`Updated ${n} books.`);
+}
+function logReread(id) {
+  const b = state.books.find(x => String(x.id) === String(id));
+  if (!b) return;
+  b.rereads = b.rereads || [];
+  b.rereads.unshift(new Date().toISOString().slice(0, 10));
+  b.status = 'finished';
+  save(); openDetail(id); render(); toast('Reread logged.');
+}
+
+function openNextReadPicker(lenFilter = 'any') {
+  const pool = ownedBooks().filter(b => b.status === 'unread' && (
+    lenFilter === 'short' ? (b.pages > 0 && b.pages < 300) :
+    lenFilter === 'med' ? (b.pages >= 300 && b.pages <= 600) :
+    lenFilter === 'long' ? (b.pages > 600) : true
+  ));
+  const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+  dlg.innerHTML = `
+    <div class="dlg-head"><h2>What to Read Next</h2><button type="button" class="btn small" onclick="dlg.close()">Close</button></div>
+    <div class="dlg-body">
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        ${[['any','Any length'],['short','Short (<300p)'],['med','Medium (300–600p)'],['long','Brick (600p+)']].map(([k,lbl]) =>
+          `<button type="button" class="chip" aria-pressed="${lenFilter===k}" onclick="openNextReadPicker('${k}')">${lbl}</button>`
+        ).join('')}
+      </div>
+      ${pick ? `
+        <div style="display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:start">
+          <div class="cover-wrap" style="width:120px">${renderCoverHtml(pick)}</div>
+          <div style="display:grid;gap:8px">
+            <div style="font-size:20px;font-weight:700">${esc(pick.title)}</div>
+            <div style="color:var(--gold-ink);font-weight:600">${esc(pick.author)}</div>
+            <div class="mono muted" style="font-size:12.5px">${esc(shelfName(pick.shelfId))} · ${pick.pages || '—'}p · ${esc(pick.publisher || '—')}</div>
+            ${pick.description ? `<p class="muted" style="margin:0;font-size:13.5px;line-height:1.5">${esc(pick.description.slice(0,220))}${pick.description.length>220?'…':''}</p>` : ''}
+            <div style="display:flex;gap:8px;padding-top:6px">
+              <button type="button" class="btn small primary" onclick="openDetail('${esc(pick.id)}')">Open book</button>
+              <button type="button" class="btn small" onclick="openNextReadPicker('${lenFilter}')">Roll another (${pool.length})</button>
+            </div>
+          </div>
+        </div>` : '<p class="muted">No unread books match that length filter.</p>'}
+    </div>`;
+  if (!dlg.open) dlg.showModal();
+}
+
+function openCloudDialog() {
+  const cfg = ExSync.getConfig();
+  const pub = ExSync.getPub();
+  const repoVal = cfg?.repo || ExSync.defaultRepo();
+  dlg.innerHTML = `
+    <div class="dlg-head"><h2>Cloud Sync (GitHub)</h2><button type="button" class="btn small" onclick="dlg.close()">Close</button></div>
+    <div class="dlg-body">
+      ${cfg ? `
+        <div class="gcard">
+          <div class="k">Connected to ${esc(cfg.repo)}</div>
+          <p class="muted" style="margin:0;font-size:13.5px">Encrypted with your password (AES-GCM). Every edit automatically syncs to GitHub within 3 seconds. On your phone, just open Cloud Sync and enter your password.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:6px">
+            <button type="button" class="btn small primary" onclick="syncNowUI()">Sync now</button>
+            ${pub?.token ? `<button type="button" class="btn small" onclick="publishPublicUI()">Publish public books.js</button>` : ''}
+            <button type="button" class="btn small danger" onclick="ExSync.disconnect();openCloudDialog();render();">Disconnect</button>
+          </div>
+        </div>` : `
+        <div class="gcard">
+          <div class="k">Option A · First Device Setup (Laptop)</div>
+          <p class="muted" style="margin:0;font-size:13px">Create a fine-grained GitHub token with <strong>Contents: Read and write</strong> on <code>${esc(repoVal)}</code>, choose a sync password, and click Enable.</p>
+          <div class="field"><label>Repository</label><input id="csRepo" value="${esc(repoVal)}"></div>
+          <div class="field"><label>GitHub Fine-Grained Token</label><input id="csTok" type="password" placeholder="github_pat_…"></div>
+          <div class="field"><label>Sync Password (min 8 chars)</label><input id="csPass" type="password" placeholder="Choose a password to lock your cloud library"></div>
+          <button type="button" class="btn small primary" style="width:fit-content" onclick="runSetupCloud()">Enable Cloud Sync</button>
+        </div>
+        <div class="gcard">
+          <div class="k">Option B · Already Set Up? Unlock This Device</div>
+          <p class="muted" style="margin:0;font-size:13px">If you already enabled Cloud Sync on another device, enter only your sync password below.</p>
+          <div class="field"><label>Sync Password</label><input id="csUnlockPass" type="password" placeholder="Your sync password"></div>
+          <button type="button" class="btn small" style="width:fit-content" onclick="runUnlockCloud()">Unlock from Cloud</button>
+        </div>`}
+      <div id="csMsg" class="mono muted" style="font-size:12.5px"></div>
+    </div>`;
+  if (!dlg.open) dlg.showModal();
+}
+
+async function runSetupCloud() {
+  const msg = document.getElementById('csMsg');
+  msg.textContent = 'Encrypting & pushing to GitHub…';
+  try {
+    await ExSync.setupCloud({
+      repo: document.getElementById('csRepo').value,
+      token: document.getElementById('csTok').value,
+      password: document.getElementById('csPass').value
+    });
+    openCloudDialog(); render(); toast('Cloud Sync enabled!');
+  } catch (e) { msg.textContent = e.message; }
+}
+async function runUnlockCloud() {
+  const msg = document.getElementById('csMsg');
+  msg.textContent = 'Unlocking cloud library…';
+  try {
+    await ExSync.unlockCloud({
+      repo: ExSync.defaultRepo(),
+      password: document.getElementById('csUnlockPass').value
+    });
+    openCloudDialog(); render(); toast('Cloud library unlocked!');
+  } catch (e) { msg.textContent = e.message; }
+}
+async function syncNowUI() {
+  try {
+    const pulled = await ExSync.pull(false);
+    if (!pulled) await ExSync.push(false);
+    render(); toast('Synced with GitHub.');
+  } catch (e) { toast(e.message || 'Sync error'); }
+}
+async function publishPublicUI() {
+  try {
+    await ExSync.publishPublicBooksJs();
+    toast('Published updated books.js to GitHub!');
+  } catch (e) { toast(e.message || 'Publish failed'); }
+}
+
+function updateSyncBadge(status, note) {
+  const dot = document.getElementById('syncDot');
+  const txt = document.getElementById('syncText');
+  if (!dot || !txt) return;
+  dot.className = 'sync-dot ' + (status === 'synced' ? 'synced' : status === 'syncing' ? 'syncing' : status === 'error' ? 'error' : '');
+  txt.textContent = status === 'synced' ? 'Synced' : status === 'syncing' ? 'Syncing…' : status === 'error' ? 'Sync error' : 'Cloud Sync';
+  document.getElementById('syncBadge').title = note || 'Cloud Sync';
+}
+
+dlg.addEventListener('close', () => {
+  if (location.hash.startsWith('#book=')) history.replaceState(null, '', location.pathname + location.search);
+});
+
+window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#book=')) {
+    const id = decodeURIComponent(location.hash.slice(6));
+    if (id) openDetail(id);
+  } else if (dlg.open) {
+    dlg.close();
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || dlg.open) return;
+  if (e.key === '/') {
+    e.preventDefault();
+    if (state.nav !== 'library') goNav('library');
+    setTimeout(() => document.getElementById('libSearch')?.focus(), 20);
+  } else if (e.key === 'n') {
+    e.preventDefault(); openForm();
+  } else if (e.key === 't' && state.nav === 'library') {
+    e.preventDefault(); toggleTriage();
+  }
+});
+
 load();
 render();
+if (window.ExSync) {
+  ExSync.onStatus(updateSyncBadge);
+  ExSync.loadLocal().then(saved => {
+    if (saved && Array.isArray(saved.books) && saved.books.length) {
+      state.books = saved.books;
+      if (saved.shelves) state.shelves = saved.shelves;
+      if (saved.lendingHistory) state.lendingHistory = saved.lendingHistory;
+      if (saved.goal) state.goal = saved.goal;
+      render();
+    }
+    ExSync.init(getPayload, cloudData => {
+      if (cloudData && Array.isArray(cloudData.books)) {
+        state.books = cloudData.books;
+        if (cloudData.shelves) state.shelves = cloudData.shelves;
+        if (cloudData.lendingHistory) state.lendingHistory = cloudData.lendingHistory;
+        if (cloudData.goal) state.goal = cloudData.goal;
+        render();
+      }
+    });
+    if (location.hash.startsWith('#book=')) {
+      openDetail(decodeURIComponent(location.hash.slice(6)));
+    }
+  });
+}
+
 </script>
 </body>
 </html>

@@ -6,7 +6,14 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#14181C">
 <title>Ex Libris Mobile</title>
-<script src="books.js?v=3"></script>
+<meta property="og:title" content="Ex Libris — Personal Book Library">
+<meta property="og:description" content="Private physical book library catalogue, reading tracker, lending log, and cloud sync.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sjnift.github.io/bookshelf/">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="books.js?v=6"></script>
+<script src="sync.js?v=6"></script>
 <style>
 :root {
   --bg: #14181C;
@@ -157,6 +164,16 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .72); }
   border-radius: 999px; font-size: 13px; border: 1px solid var(--line-2);
 }
 .toast[hidden] { display: none; }
+
+.sync-dot { width:7px; height:7px; border-radius:999px; background:var(--muted); display:inline-block; margin-right:5px; }
+.sync-dot.synced { background:var(--green); }
+.sync-dot.syncing { background:var(--hi); }
+.sync-dot.error { background:var(--danger); }
+.spine-shelf { display:flex; align-items:flex-end; gap:4px; overflow-x:auto; padding:14px 8px 10px; border-bottom:6px solid #2b211a; background:#0d1013; border-radius:10px; }
+.spine-m { flex:0 0 auto; width:28px; height:150px; border-radius:3px 3px 0 0; writing-mode:vertical-rl; text-orientation:mixed; padding:6px 4px; font-size:11px; font-weight:700; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; border:1px solid rgba(255,255,255,.12); }
+.triage-m { display:grid; grid-template-columns:24px minmax(0,1fr) auto; gap:8px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line); }
+#scanVideo { width:100%; border-radius:10px; background:#000; max-height:240px; object-fit:cover; }
+
 </style>
 </head>
 <body>
@@ -165,6 +182,7 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .72); }
     <div class="nav">
       <h1 id="navTitle">Ex Libris</h1>
       <div style="display:flex;gap:6px">
+        <button type="button" class="nav-pill" id="syncBadgeM" onclick="openCloudSheet()"><span class="sync-dot" id="syncDotM"></span><span id="syncTextM">Sync</span></button>
         <button type="button" class="nav-pill" id="btnImportM">Import</button>
         <button type="button" class="nav-pill green" id="btnAddM">+ Add</button>
       </div>
@@ -213,7 +231,7 @@ let state = {
   lendingHistory: [],
   goal: { year: 2026, target: 12 },
   tab: 'library',
-  shelf: 'all',
+  shelf: 'all', viewM: 'grid', triageM: false, selectedM: new Set(),
   search: ''
 };
 
@@ -235,12 +253,13 @@ function load() {
   state.books = JSON.parse(JSON.stringify(INITIAL.books));
   state.shelves = JSON.parse(JSON.stringify(INITIAL.shelves));
 }
+function getPayloadM() {
+  return { books: state.books, shelves: state.shelves, lendingHistory: state.lendingHistory, goal: state.goal };
+}
 function save() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      books: state.books, shelves: state.shelves, lendingHistory: state.lendingHistory, goal: state.goal
-    }));
-  } catch (e) {}
+  const payload = getPayloadM();
+  if (window.ExSync) ExSync.persistLocal(payload);
+  else { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); } catch (e) { toast('Storage full.'); } }
 }
 function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.hidden = false; clearTimeout(window._mt); window._mt = setTimeout(() => t.hidden = true, 2400); }
@@ -330,17 +349,53 @@ function renderLib(sc) {
       <button type="button" class="chip" aria-pressed="${state.shelf==='all'}" onclick="setShelfM('all')">All (${all.length})</button>
       ${state.shelves.map(s => `<button type="button" class="chip" aria-pressed="${state.shelf===s.id}" onclick="setShelfM('${esc(s.id)}')">${esc(s.name)} (${all.filter(b=>b.shelfId===s.id).length})</button>`).join('')}
     </div>
-    <div class="grid">
-      ${list.map(b => `
-        <article class="poster-card" onclick="openSheet('${esc(b.id)}')">
-          <div class="poster">
-            ${posterHtml(b)}
-            ${b.lentTo ? '<span class="p-badge">Lent</span>' : (b.status==='finished' ? '<span class="p-badge">Read</span>' : '')}
-          </div>
-          <div class="p-title">${esc(b.title)}</div>
-          <div class="p-sub">${esc(b.author)}</div>
-        </article>`).join('')}
-    </div>`;
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+      <button type="button" class="chip" aria-pressed="${!state.triageM && state.viewM==='grid'}" onclick="state.triageM=false;state.viewM='grid';render()">Covers</button>
+      <button type="button" class="chip" aria-pressed="${!state.triageM && state.viewM==='spines'}" onclick="state.triageM=false;state.viewM='spines';render()">Spines</button>
+      <button type="button" class="chip" aria-pressed="${state.triageM}" onclick="state.triageM=!state.triageM;if(!state.triageM)state.selectedM.clear();render()">${state.triageM?'Done triage':'Bulk triage'}</button>
+      <button type="button" class="chip" onclick="openNextPickerM()">Pick next</button>
+    </div>
+    ${state.triageM ? `
+      <div class="card" style="gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px">
+          <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" ${list.length && list.every(b=>state.selectedM.has(String(b.id)))?'checked':''} onchange="toggleAllTriageM(this.checked)"> <strong>${state.selectedM.size}</strong> selected</label>
+          <button type="button" class="nav-pill green" onclick="applyBulkM()">Apply</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <select id="tmSt"><option value="">Status…</option><option value="unread">Unread</option><option value="reading">Reading</option><option value="finished">Finished</option><option value="paused">Paused</option><option value="dnf">DNF</option><option value="wishlist">Wishlist</option></select>
+          <select id="tmSh"><option value="">Shelf…</option>${state.shelves.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>
+        </div>
+        <input id="tmLoc" placeholder="Rack location (optional)…">
+      </div>
+      <div class="card" style="gap:0">
+        ${list.map(b => `
+          <div class="triage-m">
+            <input type="checkbox" ${state.selectedM.has(String(b.id))?'checked':''} onchange="toggleIdM('${esc(b.id)}',this.checked)">
+            <div style="min-width:0" onclick="openSheet('${esc(b.id)}')">
+              <div style="font-size:13.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.title)}</div>
+              <div style="font-size:11.5px;color:var(--ink-2)">${esc(b.author)}</div>
+            </div>
+            <button type="button" class="chip" onclick="cycleStM('${esc(b.id)}')">${esc(b.status)}</button>
+          </div>`).join('')}
+      </div>` : state.viewM === 'spines' ? `
+      <div class="spine-shelf">
+        ${list.map((b,i) => {
+          const cols = ['#2c3e50','#5a2a27','#284b3e','#3d315b','#6b4c2a','#23425c','#4a2d4b'];
+          const h = Math.min(185, Math.max(125, 125 + Math.round((b.pages||300)/14)));
+          return `<div class="spine-m" style="height:${h}px;background:${cols[i%cols.length]}" onclick="openSheet('${esc(b.id)}')">${esc(b.title)}</div>`;
+        }).join('')}
+      </div>` : `
+      <div class="grid">
+        ${list.map(b => `
+          <article class="poster-card" onclick="openSheet('${esc(b.id)}')">
+            <div class="poster">
+              ${posterHtml(b)}
+              ${b.lentTo ? '<span class="p-badge">Lent</span>' : (b.status==='finished' ? '<span class="p-badge">Read</span>' : '')}
+            </div>
+            <div class="p-title">${esc(b.title)}</div>
+            <div class="p-sub">${esc(b.author)}</div>
+          </article>`).join('')}
+      </div>`}`;
 
   document.getElementById('mSearch').addEventListener('input', e => {
     state.search = e.target.value;
@@ -378,7 +433,12 @@ function renderStats(sc) {
   };
   sc.innerHTML = `
     <div class="card"><h2>Top Authors</h2>${bars(authors)}</div>
-    <div class="card"><h2>Top Publishers</h2>${bars(pubs, 'blue')}</div>`;
+    <div class="card"><h2>Top Publishers</h2>${bars(pubs, 'blue')}</div>
+    <div class="card"><h2>Publication Decades</h2>${(() => {
+      const dm = {};
+      all.forEach(b => { const y = parseInt(b.year,10); if (y>=1800 && y<=2035) { const k = Math.floor(y/10)*10+'s'; dm[k]=(dm[k]||0)+1; } });
+      return bars(Object.entries(dm).sort((a,b)=>a[0].localeCompare(b[0])));
+    })()}</div>`;
 }
 
 function renderQuotes(sc) {
@@ -404,13 +464,33 @@ function renderMore(sc) {
       ${wish.length ? wish.map(b => `<div style="display:flex;justify-content:space-between;align-items:center"><span>${esc(b.title)}</span><button type="button" class="nav-pill green" onclick="acquireM('${esc(b.id)}')">Acquired</button></div>`).join('') : '<p style="font-size:13.5px">No wishlist items yet.</p>'}
     </div>
     <div class="card">
-      <h2>Library Data &amp; View</h2>
+      <h2>Cloud Sync (GitHub)</h2>
+      <p style="font-size:13px;margin:0">${window.ExSync && ExSync.getConfig() ? 'Connected · ' + esc(ExSync.lastNote || ExSync.getConfig().repo) : 'Unlock with your sync password or set up encrypted GitHub sync.'}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button type="button" class="nav-pill green" onclick="openCloudSheet()">${window.ExSync && ExSync.getConfig() ? 'Manage Cloud Sync' : 'Set up / Unlock Sync'}</button>
+        ${window.ExSync && ExSync.getConfig() ? `<button type="button" class="nav-pill" onclick="syncNowM()">Sync now</button>` : ''}
+        <button type="button" class="nav-pill" onclick="ExSync.downloadBooksJs()">Download books.js</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Shelves</h2>
+      <div style="display:flex;gap:8px">
+        <input id="mNewShelf" placeholder="New shelf name…" style="flex:1">
+        <button type="button" class="nav-pill green" onclick="addShelfM()">Add</button>
+      </div>
+      <div class="chips">
+        ${state.shelves.map(s => `<span class="chip">${esc(s.name)}${state.shelves.length>1 ? ` <button type="button" onclick="delShelfM('${esc(s.id)}')" style="border:0;background:none;color:var(--danger);padding:0 0 0 4px">×</button>` : ''}</span>`).join('')}
+      </div>
+    </div>
+    <div class="card">
+      <h2>Library Data &amp; Links</h2>
       <div style="display:flex;flex-wrap:wrap;gap:8px">
         <button type="button" class="nav-pill green" onclick="document.getElementById('csvInputM').click()">Import CSV / JSON</button>
         <button type="button" class="nav-pill" onclick="exportJsonM()">Export JSON</button>
         <a class="nav-pill" href="desktop.html">Desktop version</a>
+        <a class="nav-pill" href="https://sjnift.github.io/bogie1946/" target="_blank" rel="noopener">Credits Roll</a>
       </div>
-      <div class="mono" style="font-size:11.5px;color:var(--muted)">Updated 23 Dec 2026, 19:30 IST</div>
+      <div class="mono" style="font-size:11.5px;color:var(--muted)">Updated 23 Dec 2026, 20:00 IST</div>
     </div>`;
 }
 
@@ -433,7 +513,7 @@ function openSheet(id) {
         </div>
       </div>
       <div class="chips">
-        ${['unread','reading','finished','wishlist'].map(st => `<button type="button" class="chip" aria-pressed="${b.status===st}" onclick="setStM('${esc(b.id)}','${st}')">${st}</button>`).join('')}
+        ${['unread','reading','finished','paused','dnf','wishlist'].map(st => `<button type="button" class="chip" aria-pressed="${b.status===st}" onclick="setStM('${esc(b.id)}','${st}')">${st}</button>`).join('')}
       </div>
       <div class="field">
         <label>Rating</label>
@@ -447,6 +527,13 @@ function openSheet(id) {
         <div style="display:flex;gap:8px">
           <input id="mPg" type="number" min="0" max="${b.pages || 5000}" value="${b.currentPage || 0}" style="flex:1">
           <button type="button" class="nav-pill green" onclick="logPgM('${esc(b.id)}')">Log</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Rereads${(b.rereads && b.rereads.length) ? ' (' + b.rereads.length + ')' : ''}</label>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span class="mono" style="font-size:12px;color:var(--ink-2)">${(b.rereads && b.rereads.length) ? b.rereads.map(esc).join(', ') : 'None yet'}</span>
+          <button type="button" class="nav-pill" onclick="logRereadM('${esc(b.id)}')">+ Log reread</button>
         </div>
       </div>
       <div class="field">
@@ -478,6 +565,7 @@ function openSheet(id) {
       </div>
     </div>`;
   if (!sheet.open) sheet.showModal();
+  if (location.hash !== '#book=' + b.id) history.replaceState(null, '', '#book=' + encodeURIComponent(b.id));
 }
 
 function openEditSheet(editId = null) {
@@ -485,6 +573,16 @@ function openEditSheet(editId = null) {
   sheet.innerHTML = `
     <div class="sheet-head"><h2>${b ? 'Edit Book' : 'Add Book'}</h2><button type="button" class="nav-pill" onclick="${b ? `openSheet('${esc(b.id)}')` : 'sheet.close()'}">Cancel</button></div>
     <form id="mAddForm" class="sheet-body">
+      <div class="field">
+        <label>Lookup by ISBN / Title or Scan Barcode</label>
+        <div style="display:flex;gap:6px">
+          <input id="mOlQ" placeholder="ISBN or title…" style="flex:1;min-width:0">
+          <button type="button" class="nav-pill" onclick="searchOLM()">Search</button>
+          <button type="button" class="nav-pill green" onclick="startScanM()">Scan</button>
+        </div>
+        <div id="mScanWrap" style="display:none;margin-top:6px"><video id="scanVideo" playsinline autoplay muted></video><button type="button" class="nav-pill" style="margin-top:4px" onclick="stopScanM()">Stop camera</button></div>
+        <div id="mOlRes" style="display:grid;gap:6px;margin-top:4px"></div>
+      </div>
       <div class="field"><label>Title *</label><input id="maTitle" required value="${esc(b?.title || '')}"></div>
       <div class="field"><label>Author *</label><input id="maAuth" required value="${esc(b?.author || '')}"></div>
       <div class="field"><label>ISBN-13</label><input id="maIsbn" value="${esc(b?.isbn || '')}"></div>
@@ -591,8 +689,237 @@ document.getElementById('csvInputM').addEventListener('change', e => {
   e.target.value = '';
 });
 
+
+/* ---------- v6 Mobile: Triage, Rereads, Picker, Shelves, Barcode Scanner, OL Search, Cloud Sync ---------- */
+function toggleIdM(id, ch) { if (ch) state.selectedM.add(String(id)); else state.selectedM.delete(String(id)); render(); }
+function toggleAllTriageM(ch) {
+  const all = owned();
+  const q = state.search.trim().toLowerCase();
+  const list = all.filter(b => (state.shelf==='all' || b.shelfId===state.shelf) && (!q || [b.title,b.author,b.publisher,b.isbn].join(' ').toLowerCase().includes(q)));
+  if (ch) list.forEach(b => state.selectedM.add(String(b.id))); else state.selectedM.clear();
+  render();
+}
+function cycleStM(id) {
+  const b = state.books.find(x => String(x.id)===String(id)); if (!b) return;
+  const ord = ['unread','reading','finished','paused','dnf'];
+  b.status = ord[(ord.indexOf(b.status)+1)%ord.length];
+  if (b.status==='finished') b.currentPage = b.pages || b.currentPage;
+  save(); render();
+}
+function applyBulkM() {
+  if (!state.selectedM.size) return toast('Select books first.');
+  const st = document.getElementById('tmSt').value, sh = document.getElementById('tmSh').value, loc = document.getElementById('tmLoc').value.trim();
+  if (!st && !sh && !loc) return toast('Pick a status, shelf, or rack.');
+  let n = 0;
+  state.books.forEach(b => {
+    if (!state.selectedM.has(String(b.id))) return;
+    if (st) { b.status = st; if (st==='finished') b.currentPage = b.pages || b.currentPage; }
+    if (sh) b.shelfId = sh;
+    if (loc) b.location = loc;
+    n++;
+  });
+  state.selectedM.clear(); save(); render(); toast(`Updated ${n} books.`);
+}
+function logRereadM(id) {
+  const b = state.books.find(x => String(x.id)===String(id)); if (!b) return;
+  b.rereads = b.rereads || []; b.rereads.unshift(new Date().toISOString().slice(0,10)); b.status = 'finished';
+  save(); openSheet(id); render(); toast('Reread logged.');
+}
+function addShelfM() {
+  const inp = document.getElementById('mNewShelf'); const name = inp.value.trim(); if (!name) return;
+  const id = name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || ('sh_' + Date.now());
+  if (!state.shelves.some(s => s.id === id)) state.shelves.push({ id, name });
+  save(); render(); toast('Shelf added.');
+}
+function delShelfM(id) {
+  if (state.shelves.length <= 1) return;
+  state.shelves = state.shelves.filter(s => s.id !== id);
+  const fb = state.shelves[0].id;
+  state.books.forEach(b => { if (b.shelfId === id) b.shelfId = fb; });
+  if (state.shelf === id) state.shelf = 'all';
+  save(); render(); toast('Shelf removed.');
+}
+
+function openNextPickerM(len = 'any') {
+  const pool = owned().filter(b => b.status === 'unread' && (len==='short'?(b.pages>0&&b.pages<300):len==='med'?(b.pages>=300&&b.pages<=600):len==='long'?(b.pages>600):true));
+  const pick = pool.length ? pool[Math.floor(Math.random()*pool.length)] : null;
+  sheet.innerHTML = `
+    <div class="sheet-head"><h2>What to Read Next</h2><button type="button" class="nav-pill" onclick="sheet.close()">Done</button></div>
+    <div class="sheet-body">
+      <div class="chips">
+        ${[['any','Any'],['short','<300p'],['med','300–600p'],['long','600p+']].map(([k,l])=>`<button type="button" class="chip" aria-pressed="${len===k}" onclick="openNextPickerM('${k}')">${l}</button>`).join('')}
+      </div>
+      ${pick ? `
+        <div style="display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px">
+          <div class="poster" style="width:84px">${posterHtml(pick)}</div>
+          <div style="display:grid;gap:4px">
+            <strong style="color:var(--ink);font-size:15px">${esc(pick.title)}</strong>
+            <span style="color:var(--hi);font-size:13.5px">${esc(pick.author)}</span>
+            <span class="mono" style="font-size:11.5px">${pick.pages||'—'}p · ${esc(shelfName(pick.shelfId))}</span>
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <button type="button" class="nav-pill green" onclick="openSheet('${esc(pick.id)}')">Open</button>
+              <button type="button" class="nav-pill" onclick="openNextPickerM('${len}')">Roll (${pool.length})</button>
+            </div>
+          </div>
+        </div>` : '<p style="font-size:13.5px">No unread books match that length.</p>'}
+    </div>`;
+  if (!sheet.open) sheet.showModal();
+}
+
+window._mOlHits = [];
+async function searchOLM(overrideQ) {
+  const q = (overrideQ || document.getElementById('mOlQ')?.value || '').trim();
+  const box = document.getElementById('mOlRes');
+  if (!q || !box) return;
+  box.innerHTML = '<span style="font-size:12px;color:var(--ink-2)">Searching Open Library…</span>';
+  try {
+    const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=4`);
+    const data = await res.json();
+    window._mOlHits = (data.docs || []).slice(0, 4);
+    box.innerHTML = window._mOlHits.map((d, i) => `
+      <button type="button" class="nav-pill" style="text-align:left;justify-content:space-between;display:flex;width:100%" onclick="fillOLM(${i})">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.title)} — ${esc((d.author_name||[])[0]||'')}</span>
+      </button>`).join('') || '<span style="font-size:12px">No results.</span>';
+  } catch { box.innerHTML = '<span style="font-size:12px;color:var(--danger)">Search failed.</span>'; }
+}
+function fillOLM(i) {
+  const d = window._mOlHits[i]; if (!d) return;
+  document.getElementById('maTitle').value = d.title || '';
+  document.getElementById('maAuth').value = (d.author_name || []).join(', ');
+  const isbns = d.isbn || [];
+  document.getElementById('maIsbn').value = isbns.find(x => x.length === 13) || isbns[0] || '';
+  if (d.publisher?.[0]) document.getElementById('maPub').value = d.publisher[0];
+  if (d.first_publish_year) document.getElementById('maYear').value = d.first_publish_year;
+  if (d.number_of_pages_median) document.getElementById('maPages').value = d.number_of_pages_median;
+  document.getElementById('mOlRes').innerHTML = '';
+  toast('Filled book details.');
+}
+
+let _scanStream = null, _scanLoop = null;
+function stopScanM() {
+  if (_scanLoop) { cancelAnimationFrame(_scanLoop); _scanLoop = null; }
+  if (_scanStream) { _scanStream.getTracks().forEach(t => t.stop()); _scanStream = null; }
+  const w = document.getElementById('mScanWrap'); if (w) w.style.display = 'none';
+}
+async function startScanM() {
+  if (!('BarcodeDetector' in window)) {
+    return toast('Camera barcode scan needs Chrome on Android. Type the ISBN above and tap Search.');
+  }
+  try {
+    const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a'] });
+    _scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const v = document.getElementById('scanVideo');
+    document.getElementById('mScanWrap').style.display = 'block';
+    v.srcObject = _scanStream;
+    await v.play();
+    const tick = async () => {
+      if (!_scanStream) return;
+      try {
+        const codes = await det.detect(v);
+        if (codes.length && codes[0].rawValue) {
+          const code = codes[0].rawValue;
+          stopScanM();
+          document.getElementById('mOlQ').value = code;
+          document.getElementById('maIsbn').value = code;
+          toast('Scanned ISBN ' + code);
+          searchOLM(code);
+          return;
+        }
+      } catch {}
+      _scanLoop = requestAnimationFrame(tick);
+    };
+    _scanLoop = requestAnimationFrame(tick);
+  } catch (e) { toast('Camera permission denied or unavailable.'); }
+}
+
+function openCloudSheet() {
+  const cfg = ExSync.getConfig();
+  const pub = ExSync.getPub();
+  const repoVal = cfg?.repo || ExSync.defaultRepo();
+  sheet.innerHTML = `
+    <div class="sheet-head"><h2>Cloud Sync</h2><button type="button" class="nav-pill" onclick="sheet.close()">Done</button></div>
+    <div class="sheet-body">
+      ${cfg ? `
+        <p style="font-size:13.5px;margin:0">Connected to <strong>${esc(cfg.repo)}</strong>. Edits auto-sync across your phone and desktop.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button type="button" class="nav-pill green" onclick="syncNowM()">Sync now</button>
+          ${pub?.token ? `<button type="button" class="nav-pill" onclick="publishPublicM()">Publish public books.js</button>` : ''}
+          <button type="button" class="nav-pill" style="color:var(--danger)" onclick="ExSync.disconnect();openCloudSheet();render();">Disconnect</button>
+        </div>` : `
+        <div class="field">
+          <label>Unlock Existing Cloud Sync (Password Only)</label>
+          <input id="msUnlockPass" type="password" placeholder="Enter your sync password">
+          <button type="button" class="nav-pill green" style="margin-top:6px;width:100%;padding:10px" onclick="runUnlockM()">Unlock from Cloud</button>
+        </div>
+        <div style="border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px">
+          <div style="font-size:12px;color:var(--ink-2);font-weight:700">OR FIRST-TIME SETUP</div>
+          <div class="field"><label>Repo</label><input id="msRepo" value="${esc(repoVal)}"></div>
+          <div class="field"><label>GitHub Token (Contents: Read &amp; Write)</label><input id="msTok" type="password" placeholder="github_pat_…"></div>
+          <div class="field"><label>Sync Password (min 8 chars)</label><input id="msPass" type="password" placeholder="Choose a password"></div>
+          <button type="button" class="nav-pill" style="padding:10px" onclick="runSetupM()">Enable Cloud Sync</button>
+        </div>`}
+      <div id="msMsg" class="mono" style="font-size:12px;color:var(--hi)"></div>
+    </div>`;
+  if (!sheet.open) sheet.showModal();
+}
+async function runUnlockM() {
+  const m = document.getElementById('msMsg'); m.textContent = 'Unlocking…';
+  try { await ExSync.unlockCloud({ repo: ExSync.defaultRepo(), password: document.getElementById('msUnlockPass').value }); openCloudSheet(); render(); toast('Cloud library unlocked!'); }
+  catch (e) { m.textContent = e.message; }
+}
+async function runSetupM() {
+  const m = document.getElementById('msMsg'); m.textContent = 'Encrypting & syncing…';
+  try { await ExSync.setupCloud({ repo: document.getElementById('msRepo').value, token: document.getElementById('msTok').value, password: document.getElementById('msPass').value }); openCloudSheet(); render(); toast('Cloud Sync enabled!'); }
+  catch (e) { m.textContent = e.message; }
+}
+async function syncNowM() {
+  try { const p = await ExSync.pull(false); if (!p) await ExSync.push(false); render(); toast('Synced with GitHub.'); }
+  catch (e) { toast(e.message || 'Sync failed'); }
+}
+async function publishPublicM() {
+  try { await ExSync.publishPublicBooksJs(); toast('Published books.js!'); }
+  catch (e) { toast(e.message || 'Publish failed'); }
+}
+function updateSyncBadgeM(status) {
+  const dot = document.getElementById('syncDotM'), txt = document.getElementById('syncTextM');
+  if (!dot || !txt) return;
+  dot.className = 'sync-dot ' + (status==='synced'?'synced':status==='syncing'?'syncing':status==='error'?'error':'');
+  txt.textContent = status==='synced'?'Synced':status==='syncing'?'Sync…':status==='error'?'Error':'Sync';
+}
+sheet.addEventListener('close', () => {
+  stopScanM();
+  if (location.hash.startsWith('#book=')) history.replaceState(null, '', location.pathname + location.search);
+});
+window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#book=')) openSheet(decodeURIComponent(location.hash.slice(6)));
+  else if (sheet.open) sheet.close();
+});
+
 load();
 render();
+if (window.ExSync) {
+  ExSync.onStatus(updateSyncBadgeM);
+  ExSync.loadLocal().then(saved => {
+    if (saved && Array.isArray(saved.books) && saved.books.length) {
+      state.books = saved.books;
+      if (saved.shelves) state.shelves = saved.shelves;
+      if (saved.lendingHistory) state.lendingHistory = saved.lendingHistory;
+      if (saved.goal) state.goal = saved.goal;
+      render();
+    }
+    ExSync.init(getPayloadM, cloudData => {
+      if (cloudData && Array.isArray(cloudData.books)) {
+        state.books = cloudData.books;
+        if (cloudData.shelves) state.shelves = cloudData.shelves;
+        if (cloudData.lendingHistory) state.lendingHistory = cloudData.lendingHistory;
+        if (cloudData.goal) state.goal = cloudData.goal;
+        render();
+      }
+    });
+    if (location.hash.startsWith('#book=')) openSheet(decodeURIComponent(location.hash.slice(6)));
+  });
+}
+
 </script>
 </body>
 </html>
