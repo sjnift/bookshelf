@@ -1,0 +1,1276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#141017">
+<title>Ex Libris — Physical Book Library</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<script src="books.js"></script>
+<style>
+:root {
+  --bg: #141017;
+  --surface: #1D1722;
+  --surface-2: #272030;
+  --line: #352C3D;
+  --ink: #F3EEF4;
+  --ink-2: #C2B8C6;
+  --muted: #9A8FA0;
+  --gold: #BE8722;
+  --gold-ink: #E6B65A;
+  --lilac: #8A7AE6;
+  --green: #34D399;
+  --danger: #EE8A92;
+  --on-gold: #1A1206;
+  --gold-btn: #BE8722;
+  --shadow: 0 18px 40px rgba(0, 0, 0, .45);
+  --display: "Big Shoulders Display", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --sans: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --radius: 10px;
+  color-scheme: dark;
+}
+:root, :root[data-theme="light"] { color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body {
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--gold-ink); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--gold-ink); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+.wrap {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding-left: max(18px, env(safe-area-inset-left, 0px));
+  padding-right: max(18px, env(safe-area-inset-right, 0px));
+}
+.mono { font-family: var(--mono); }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.linkish { all: unset; cursor: pointer; color: var(--gold-ink); text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- Title Band ---------- */
+.band { background: var(--surface); border-bottom: 1px solid var(--line); position: relative; }
+.spine-rule {
+  height: 12px;
+  background: repeating-linear-gradient(90deg, transparent 0 18px, var(--bg) 18px 20px, transparent 20px 38px);
+  border-bottom: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+  opacity: .85;
+}
+.band-inner { padding-block: 22px 26px; display: grid; gap: 20px; }
+.topline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.wordmark {
+  font-family: var(--display); font-weight: 800; font-size: 23px; letter-spacing: .14em;
+  text-transform: uppercase; display: flex; align-items: center; gap: 10px;
+  color: var(--ink); cursor: pointer; background: none; border: 0; padding: 0;
+}
+.wordmark:hover { color: var(--gold-ink); }
+.wordmark .mark {
+  width: 22px; height: 22px; border-radius: 4px; flex: none;
+  border: 2px solid var(--gold); position: relative;
+  background: linear-gradient(90deg, var(--gold) 0 4px, transparent 4px);
+}
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+  padding: 7px 14px; border-radius: 999px; font-weight: 600; font-size: 13.5px; line-height: 1.2;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.btn:hover { border-color: var(--muted); }
+.btn.active { border-color: var(--gold); color: var(--gold-ink); background: color-mix(in srgb, var(--gold) 12%, var(--surface-2)); }
+.btn.primary { background: var(--gold-btn); border-color: var(--gold-btn); color: var(--on-gold); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); color: var(--danger); }
+.btn.small { padding: 5px 11px; font-size: 12.5px; }
+
+.hero { display: grid; gap: 8px; }
+.eyebrow {
+  font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+}
+.hero h1 {
+  font-family: var(--display); font-weight: 800; text-transform: uppercase; color: var(--ink);
+  font-size: clamp(54px, 10vw, 112px); line-height: .86; letter-spacing: .01em;
+}
+.hero .sub { color: var(--ink-2); font-size: 15.5px; max-width: 72ch; margin: 0; }
+
+.scopes-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-width: 0; }
+.scopes { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; min-width: 0; flex: 1; }
+.chip {
+  flex: none; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--ink-2);
+  padding: 5px 12px; border-radius: 999px; font-family: var(--mono); font-size: 12.5px;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.chip:hover { color: var(--ink); border-color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 500; }
+
+/* ---------- Overview Tiles ---------- */
+.tiles {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: var(--line);
+  border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-block: 26px 8px;
+}
+.tile { background: var(--surface); padding: 15px 17px; display: grid; gap: 2px; align-content: start; min-width: 0; }
+.tile-btn { all: unset; cursor: pointer; display: grid; gap: 2px; min-width: 0; }
+.tile-btn:hover .value { color: var(--gold-ink); }
+.tile .label { font-size: 12.5px; color: var(--muted); }
+.tile .value { font-weight: 700; font-size: clamp(24px, 3vw, 32px); line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.tile .foot { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Credit Sections ---------- */
+main { padding-block: 8px 64px; }
+.credit {
+  display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 12px 36px;
+  padding-block: 32px; border-top: 1px solid var(--line);
+}
+.credit:first-of-type { border-top: 0; }
+.role { display: grid; gap: 6px; align-content: start; }
+.role h2 {
+  font-family: var(--display); font-weight: 800; text-transform: uppercase;
+  font-size: 30px; line-height: .95; letter-spacing: .03em;
+}
+.role .hint { font-size: 13px; color: var(--muted); margin: 0; }
+.credit-body { min-width: 0; display: grid; gap: 18px; align-content: start; }
+@media (max-width: 760px) {
+  .credit { grid-template-columns: minmax(0, 1fr); padding-block: 24px; }
+}
+
+/* ---------- Toolbar ---------- */
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px;
+}
+.search-input {
+  flex: 1 1 240px; max-width: 360px; padding: 7px 13px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 13.5px;
+}
+.search-input:focus { outline: none; border-color: var(--gold); }
+.select-pill {
+  padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink-2); font-family: var(--mono); font-size: 12px; cursor: pointer;
+}
+.seg {
+  display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--surface);
+}
+.seg button {
+  border: 0; background: transparent; color: var(--muted); padding: 4px 11px; border-radius: 999px;
+  font-family: var(--mono); font-size: 12px; cursor: pointer;
+}
+.seg button.on { background: var(--surface-2); color: var(--gold-ink); font-weight: 500; }
+
+/* ---------- Cover Grid ---------- */
+.cover-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 16px;
+}
+.book-card { display: grid; gap: 8px; align-content: start; cursor: pointer; }
+.cover-wrap {
+  position: relative; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden;
+  background: var(--surface-2); border: 1px solid var(--line);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .42);
+  transition: transform .18s ease, border-color .18s ease;
+}
+.book-card:hover .cover-wrap { transform: translateY(-4px); border-color: var(--gold); }
+.cover-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-fallback {
+  width: 100%; height: 100%; padding: 13px 11px; display: flex; flex-direction: column;
+  justify-content: space-between; background: linear-gradient(155deg, var(--surface-2) 0%, #110d14 100%);
+  border-left: 4px solid var(--gold);
+}
+.cover-fallback .cf-pub { font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cover-fallback .cf-title { font-family: var(--display); font-weight: 800; font-size: 21px; line-height: .96; text-transform: uppercase; color: var(--ink); margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.cover-fallback .cf-author { font-family: var(--mono); font-size: 10.5px; color: var(--gold-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.badge-top {
+  position: absolute; top: 7px; right: 7px; padding: 2px 7px; border-radius: 999px;
+  font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase;
+  background: rgba(20, 16, 23, .9); border: 1px solid var(--gold); color: var(--gold-ink);
+}
+.prog-strip { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(0, 0, 0, .65); }
+.prog-strip > span { display: block; height: 100%; background: var(--gold-ink); }
+
+.book-meta { display: grid; gap: 2px; min-width: 0; }
+.book-title { font-weight: 600; font-size: 13.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.book-author { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.book-sub { display: flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--gold-ink); margin-top: 2px; }
+
+/* ---------- Spine Shelf View ---------- */
+.shelf-rack {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 18px 18px 0; overflow: hidden;
+}
+.shelf-rack-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.shelf-rack-head h3 { font-family: var(--display); font-size: 22px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--ink); }
+.spines-row { display: flex; align-items: flex-end; gap: 5px; overflow-x: auto; padding: 12px 6px 0; }
+.spine {
+  flex: none; border-radius: 3px 3px 0 0; cursor: pointer; display: flex; flex-direction: column;
+  justify-content: space-between; align-items: center; padding: 10px 4px;
+  border: 1px solid rgba(255,255,255,.1); border-bottom: 0;
+  box-shadow: inset 3px 0 6px rgba(255,255,255,.08), inset -3px 0 8px rgba(0,0,0,.45);
+  transition: transform .18s ease;
+}
+.spine:hover { transform: translateY(-10px); z-index: 5; }
+.spine-txt {
+  writing-mode: vertical-rl; transform: rotate(180deg); font-family: var(--display); font-weight: 800;
+  font-size: 14.5px; letter-spacing: .04em; text-transform: uppercase; color: #F5F0F6;
+  max-height: 165px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.shelf-plank {
+  height: 12px; margin-inline: -18px;
+  background: linear-gradient(180deg, #3A2C42 0%, #201826 100%);
+  border-top: 1px solid rgba(230, 182, 90, .25);
+}
+
+/* ---------- Data Table (List View) ---------- */
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+table.data th {
+  text-align: left; padding: 10px 14px; font-family: var(--mono); font-size: 11px;
+  text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+  border-bottom: 1px solid var(--line); background: var(--surface-2);
+}
+table.data td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.data tr:last-child td { border-bottom: 0; }
+table.data tbody tr { cursor: pointer; transition: background .12s; }
+table.data tbody tr:hover { background: var(--surface-2); }
+.mini-thumb { width: 32px; height: 48px; border-radius: 3px; object-fit: cover; background: var(--surface-2); border: 1px solid var(--line); flex: none; }
+
+/* ---------- Horizontal Bars ---------- */
+.bars { display: grid; gap: 10px; }
+.bar-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) 54px; gap: 12px; align-items: center; font-size: 13.5px; }
+.bar-row .b-lbl { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-track { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--gold); border-radius: 999px; }
+.bar-fill.lilac { background: var(--lilac); }
+.bar-row .b-val { font-family: var(--mono); font-size: 12.5px; color: var(--muted); text-align: right; }
+
+/* ---------- Cards / Quotes ---------- */
+.gcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 8px; }
+.gcard .k { font-family: var(--mono); font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.quote-card {
+  background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--gold);
+  border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 10px;
+}
+.quote-card p { margin: 0; font-size: 15.5px; color: var(--ink); line-height: 1.55; }
+
+/* ---------- Dialogs ---------- */
+dialog {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 14px; padding: 0; max-width: 740px; width: calc(100% - 28px);
+  max-height: 90vh; box-shadow: var(--shadow); overflow: hidden;
+}
+dialog::backdrop { background: rgba(8, 6, 10, .8); backdrop-filter: blur(4px); }
+.dlg-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px;
+  border-bottom: 1px solid var(--line); background: var(--surface-2);
+}
+.dlg-head h2 { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; letter-spacing: .03em; line-height: 1; }
+.dlg-body { padding: 20px; overflow-y: auto; max-height: calc(90vh - 64px); display: grid; gap: 16px; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+.field { display: grid; gap: 5px; }
+.field.full { grid-column: 1 / -1; }
+.field label { font-family: var(--mono); font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.field input, .field select, .field textarea {
+  padding: 8px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 14px;
+}
+.field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--gold); }
+
+.drop-veil {
+  position: fixed; inset: 0; z-index: 80; background: rgba(20, 16, 23, .92);
+  display: grid; place-items: center; border: 3px dashed var(--gold); margin: 16px; border-radius: 16px;
+  font-family: var(--display); font-size: 46px; font-weight: 800; text-transform: uppercase; color: var(--gold-ink);
+}
+.drop-veil[hidden] { display: none; }
+.toast {
+  position: fixed; bottom: 20px; right: 20px; z-index: 90; background: var(--surface-2);
+  border: 1px solid var(--gold); color: var(--ink); padding: 10px 16px; border-radius: 999px;
+  font-size: 13.5px; box-shadow: var(--shadow);
+}
+.toast[hidden] { display: none; }
+
+footer {
+  border-top: 1px solid var(--line); padding-block: 24px 40px; color: var(--muted); font-size: 13px;
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="spine-rule" aria-hidden="true"></div>
+  <div class="wrap band-inner">
+    <div class="topline">
+      <button type="button" class="wordmark" id="homeBtn"><span class="mark" aria-hidden="true"></span>Ex Libris</button>
+      <div class="actions">
+        <button type="button" class="btn" id="btnAddBook">+ Add book</button>
+        <button type="button" class="btn active" data-nav="library">Shelves</button>
+        <button type="button" class="btn" data-nav="series">Series</button>
+        <button type="button" class="btn" data-nav="wishlist">Wishlist</button>
+        <button type="button" class="btn" data-nav="quotes">Quotes</button>
+        <button type="button" class="btn" data-nav="lending">Lent</button>
+        <button type="button" class="btn" data-nav="stats">Stats</button>
+        <button type="button" class="btn" data-nav="settings">Settings</button>
+        <button type="button" class="btn primary" id="btnImportTop">Import CSV</button>
+        <input id="csvInput" type="file" accept=".csv,.json,text/csv,application/json" hidden>
+      </div>
+    </div>
+
+    <div class="hero">
+      <div class="eyebrow" id="heroEyebrow">Physical Book Library</div>
+      <h1 id="heroTitle">All Books</h1>
+      <p class="sub" id="heroSub"></p>
+    </div>
+
+    <div class="scopes-row" id="scopesRow">
+      <span class="eyebrow">Shelf</span>
+      <div class="scopes" id="shelfChips"></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="tiles" id="overviewTiles" aria-label="Library overview"></section>
+  <main id="mainContent"></main>
+  <footer>
+    <span>Updated 23 Dec 2026, 17:18 IST · <a href="mobile.html">Phone version</a> · <button type="button" class="linkish" id="footSettingsBtn">Settings</button></span>
+    <span class="mono">Drop a newer Bookshelf CSV anytime · Covers via Open Library</span>
+  </footer>
+</div>
+
+<dialog id="dlg"></dialog>
+<div class="drop-veil" id="dropVeil" hidden>Drop Bookshelf or Goodreads CSV</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const STORAGE_KEY = 'ex_libris_sjnift_v2';
+const SPINE_COLORS = ['#3A1E2E', '#2A233A', '#1F313B', '#3E2B1E', '#1E332B', '#362126', '#282F3D'];
+
+const INITIAL = window.EX_LIBRIS_INITIAL || { shelves: [{ id: 'general', name: 'General' }], books: [] };
+
+let state = {
+  books: [],
+  shelves: [],
+  lendingHistory: [],
+  goal: { year: 2026, target: 12 },
+  nav: 'library',
+  viewMode: 'grid',
+  filterShelf: 'all',
+  filterStatus: 'all',
+  filterFormat: 'all',
+  search: '',
+  sortBy: 'added_desc'
+};
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && Array.isArray(p.books) && p.books.length) {
+        state.books = p.books;
+        state.shelves = Array.isArray(p.shelves) && p.shelves.length ? p.shelves : JSON.parse(JSON.stringify(INITIAL.shelves));
+        state.lendingHistory = Array.isArray(p.lendingHistory) ? p.lendingHistory : [];
+        state.goal = Object.assign(state.goal, p.goal || {});
+        return;
+      }
+    }
+  } catch (e) {}
+  state.books = JSON.parse(JSON.stringify(INITIAL.books));
+  state.shelves = JSON.parse(JSON.stringify(INITIAL.shelves));
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      books: state.books,
+      shelves: state.shelves,
+      lendingHistory: state.lendingHistory,
+      goal: state.goal
+    }));
+  } catch (e) {}
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => { el.hidden = true; }, 2800);
+}
+
+function shelfName(id) {
+  const s = state.shelves.find(x => x.id === id);
+  return s ? s.name : 'General';
+}
+
+function coverUrl(isbn, size = 'L') {
+  const clean = String(isbn || '').replace(/[^0-9Xx]/g, '');
+  return clean ? `https://covers.openlibrary.org/b/isbn/${clean}-${size}.jpg?default=false` : '';
+}
+
+function starsStr(r) {
+  const n = Number(r) || 0;
+  if (!n) return '—';
+  return '★'.repeat(Math.floor(n)) + (n % 1 >= 0.5 ? '½' : '');
+}
+
+function fallbackCover(b) {
+  return `<div class="cover-fallback">
+    <div>
+      <div class="cf-pub">${esc(b.publisher || b.format || 'Physical')}</div>
+      <div class="cf-title">${esc(b.title)}</div>
+    </div>
+    <div class="cf-author">${esc(b.author)}</div>
+  </div>`;
+}
+
+function renderCoverHtml(b) {
+  const url = coverUrl(b.isbn, 'L');
+  const fb = fallbackCover(b);
+  if (!url) return fb;
+  return `<img class="cover-img" src="${url}" alt="${esc(b.title)}" loading="lazy" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(fb)}">`;
+}
+
+function ownedBooks() { return state.books.filter(b => b.status !== 'wishlist'); }
+
+function filteredBooks() {
+  const q = state.search.trim().toLowerCase();
+  let list = ownedBooks().filter(b => {
+    if (state.filterShelf !== 'all' && b.shelfId !== state.filterShelf) return false;
+    if (state.filterStatus !== 'all' && b.status !== state.filterStatus) return false;
+    if (state.filterFormat !== 'all' && (b.format || '').toLowerCase() !== state.filterFormat) return false;
+    if (q) {
+      const hay = [b.title, b.subtitle, b.author, b.translators, b.editors, b.isbn, b.publisher, b.series, b.location, (b.categories || []).join(' '), (b.tags || []).join(' '), shelfName(b.shelfId)].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  const s = state.sortBy;
+  list.sort((a, b) => {
+    if (s === 'title_asc') return a.title.localeCompare(b.title);
+    if (s === 'author_asc') return a.author.localeCompare(b.author);
+    if (s === 'rating_desc') return (b.rating || 0) - (a.rating || 0);
+    if (s === 'pages_desc') return (b.pages || 0) - (a.pages || 0);
+    if (s === 'pages_asc') return (a.pages || 99999) - (b.pages || 99999);
+    if (s === 'year_desc') return (Number(b.year) || 0) - (Number(a.year) || 0);
+    if (s === 'year_asc') return (Number(a.year) || 9999) - (Number(b.year) || 9999);
+    return String(b.addedAt || '').localeCompare(String(a.addedAt || ''));
+  });
+  return list;
+}
+
+function renderHeaderAndTiles() {
+  document.querySelectorAll('[data-nav]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.nav === state.nav);
+  });
+
+  const owned = ownedBooks();
+  const totalPages = owned.reduce((s, b) => s + (Number(b.pages) || 0), 0);
+  const avgPages = owned.length ? Math.round(totalPages / owned.length) : 0;
+  const authorsCount = new Set(owned.map(b => b.author).filter(Boolean)).size;
+  const seriesCount = owned.filter(b => !!b.series).length;
+  const finished = owned.filter(b => b.status === 'finished').length;
+  const lent = owned.filter(b => !!b.lentTo).length;
+  const pb = owned.filter(b => (b.format || '').toLowerCase() === 'paperback').length;
+  const hc = owned.filter(b => (b.format || '').toLowerCase() === 'hardcover').length;
+
+  const titles = {
+    library: state.filterShelf === 'all' ? `${owned.length} Volumes` : shelfName(state.filterShelf),
+    series: 'Series',
+    wishlist: 'Wishlist',
+    quotes: 'Quotes',
+    lending: 'Lent Out',
+    stats: 'Statistics',
+    settings: 'Settings'
+  };
+  document.getElementById('heroEyebrow').textContent = 'Physical Book Library · Export 23 Dec 2026';
+  document.getElementById('heroTitle').textContent = titles[state.nav] || 'All Books';
+  document.getElementById('heroSub').textContent = `${totalPages.toLocaleString('en-IN')} pages across ${owned.length} books (${pb} paperbacks, ${hc} hardcovers) · ${authorsCount} authors · average ${avgPages} pages per volume.`;
+
+  document.getElementById('scopesRow').style.display = state.nav === 'library' ? 'flex' : 'none';
+
+  const chips = [{ id: 'all', name: `All (${owned.length})` }].concat(
+    state.shelves.map(s => ({ id: s.id, name: `${s.name} (${owned.filter(b => b.shelfId === s.id).length})` }))
+  );
+  document.getElementById('shelfChips').innerHTML = chips.map(c =>
+    `<button type="button" class="chip" aria-pressed="${state.filterShelf === c.id}" onclick="setShelf('${c.id}')">${esc(c.name)}</button>`
+  ).join('');
+
+  document.getElementById('overviewTiles').innerHTML = `
+    <div class="tile"><button type="button" class="tile-btn" onclick="goNav('library','all')"><span class="label">Volumes</span><span class="value">${owned.length}</span><span class="foot">${pb} PB · ${hc} HC</span></button></div>
+    <div class="tile"><div class="label">Total pages</div><div class="value">${totalPages.toLocaleString('en-IN')}</div><span class="foot">Avg ${avgPages}p</span></div>
+    <div class="tile"><button type="button" class="tile-btn" onclick="goNav('stats')"><span class="label">Authors</span><span class="value">${authorsCount}</span><span class="foot">${state.shelves.length} shelves</span></button></div>
+    <div class="tile"><button type="button" class="tile-btn" onclick="goNav('series')"><span class="label">In series</span><span class="value">${seriesCount}</span><span class="foot">Grouped vols</span></button></div>
+    <div class="tile"><button type="button" class="tile-btn" onclick="goNav('library','finished')"><span class="label">Finished</span><span class="value">${finished}</span><span class="foot">Goal ${finished}/${state.goal.target}</span></button></div>
+    <div class="tile"><button type="button" class="tile-btn" onclick="goNav('lending')"><span class="label">Lent out</span><span class="value">${lent}</span><span class="foot">${owned.length - lent} on shelf</span></button></div>
+  `;
+}
+
+function render() {
+  renderHeaderAndTiles();
+  const main = document.getElementById('mainContent');
+  if (state.nav === 'library') renderLibrary(main);
+  else if (state.nav === 'series') renderSeries(main);
+  else if (state.nav === 'wishlist') renderWishlist(main);
+  else if (state.nav === 'quotes') renderQuotes(main);
+  else if (state.nav === 'lending') renderLending(main);
+  else if (state.nav === 'stats') renderStats(main);
+  else if (state.nav === 'settings') renderSettings(main);
+}
+
+function renderLibrary(main) {
+  const list = filteredBooks();
+  const vm = state.viewMode;
+
+  let bodyHtml = '';
+  if (!list.length) {
+    bodyHtml = `<div class="gcard"><div class="k">No matches</div><p>No books match your current filter. Try clearing the search or switching shelves.</p></div>`;
+  } else if (vm === 'grid') {
+    bodyHtml = `<div class="cover-grid">` + list.map(b => {
+      const pct = b.pages ? Math.min(100, Math.round(((b.currentPage || 0) / b.pages) * 100)) : 0;
+      const badge = b.lentTo ? 'Lent' : (b.status === 'finished' ? 'Read' : (b.status === 'reading' ? pct + '%' : ''));
+      return `
+        <article class="book-card" onclick="openDetail('${esc(b.id)}')">
+          <div class="cover-wrap">
+            ${renderCoverHtml(b)}
+            ${badge ? `<span class="badge-top">${badge}</span>` : ''}
+            ${b.status === 'reading' ? `<div class="prog-strip"><span style="width:${pct}%"></span></div>` : ''}
+          </div>
+          <div class="book-meta">
+            <div class="book-title" title="${esc(b.title)}">${esc(b.title)}</div>
+            <div class="book-author">${esc(b.author)}</div>
+            <div class="book-sub"><span>${b.rating ? starsStr(b.rating) : esc(b.format || '')}</span><span class="muted">${b.pages || '—'}p</span></div>
+          </div>
+        </article>`;
+    }).join('') + `</div>`;
+  } else if (vm === 'shelf') {
+    const groups = state.filterShelf === 'all'
+      ? state.shelves.map(s => ({ name: s.name, books: list.filter(b => b.shelfId === s.id) })).filter(g => g.books.length)
+      : [{ name: shelfName(state.filterShelf), books: list }];
+    bodyHtml = `<div style="display:grid;gap:20px">` + groups.map(g => `
+      <div class="shelf-rack">
+        <div class="shelf-rack-head"><h3>${esc(g.name)}</h3><span class="mono muted" style="font-size:12px">${g.books.length} vols</span></div>
+        <div class="spines-row">
+          ${g.books.map((b, i) => {
+            const w = Math.max(32, Math.min(58, Math.round(24 + (b.pages || 320) / 30)));
+            const h = 190 + ((b.title.length * 11) % 44);
+            const col = SPINE_COLORS[i % SPINE_COLORS.length];
+            return `<div class="spine" onclick="openDetail('${esc(b.id)}')" style="width:${w}px;height:${h}px;background:${col}" title="${esc(b.title)} — ${esc(b.author)} (${b.pages || '—'}p)">
+              <span class="mono" style="font-size:9px;color:${b.lentTo ? '#E6B65A' : 'rgba(255,255,255,.35)'}">${b.lentTo ? 'LENT' : '▪'}</span>
+              <span class="spine-txt">${esc(b.title)}</span>
+              <span class="mono" style="font-size:9px;color:rgba(255,255,255,.4)">${b.year || ''}</span>
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="shelf-plank"></div>
+      </div>`).join('') + `</div>`;
+  } else {
+    bodyHtml = `
+      <div class="tbl-wrap"><table class="data">
+        <thead><tr><th>Book</th><th>Publisher &amp; Edition</th><th>Shelf</th><th>Pages</th><th>Status</th></tr></thead>
+        <tbody>
+          ${list.map(b => `
+            <tr onclick="openDetail('${esc(b.id)}')">
+              <td><div style="display:flex;align-items:center;gap:12px">
+                ${coverUrl(b.isbn, 'S') ? `<img class="mini-thumb" src="${coverUrl(b.isbn, 'S')}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
+                <div><div style="font-weight:600">${esc(b.title)}</div><div class="muted" style="font-size:12.5px">${esc(b.author)}${b.translators ? ' · tr. ' + esc(b.translators) : ''}</div></div>
+              </div></td>
+              <td class="muted" style="font-size:12.5px">${esc(b.publisher || '—')}<br><span class="mono" style="font-size:11px">${esc(b.format || '')} ${b.year ? '· ' + b.year : ''}</span></td>
+              <td class="mono muted" style="font-size:12px">${esc(shelfName(b.shelfId))}</td>
+              <td class="mono num" style="font-size:12.5px">${b.pages || '—'}</td>
+              <td class="mono" style="font-size:12px;color:${b.status==='finished'?'var(--green)':(b.status==='reading'?'var(--gold-ink)':'var(--muted)')}">${b.rating ? starsStr(b.rating) : esc(b.status)}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table></div>`;
+  }
+
+  main.innerHTML = `
+    <section class="credit">
+      <div class="role">
+        <h2>Catalogue</h2>
+        <p class="hint">${list.length} book(s) shown. Click any volume to read synopsis, log pages, rate, or lend.</p>
+      </div>
+      <div class="credit-body">
+        <div class="toolbar">
+          <input class="search-input" id="libSearch" type="search" placeholder="Search title, author, publisher, translator, ISBN…" value="${esc(state.search)}">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <select class="select-pill" onchange="setFormatFilter(this.value)">
+              <option value="all" ${state.filterFormat==='all'?'selected':''}>All formats</option>
+              <option value="paperback" ${state.filterFormat==='paperback'?'selected':''}>Paperback</option>
+              <option value="hardcover" ${state.filterFormat==='hardcover'?'selected':''}>Hardcover</option>
+              <option value="ebook" ${state.filterFormat==='ebook'?'selected':''}>Ebook</option>
+            </select>
+            <select class="select-pill" onchange="setStatusFilter(this.value)">
+              <option value="all" ${state.filterStatus==='all'?'selected':''}>All status</option>
+              <option value="unread" ${state.filterStatus==='unread'?'selected':''}>Unread</option>
+              <option value="reading" ${state.filterStatus==='reading'?'selected':''}>Reading</option>
+              <option value="finished" ${state.filterStatus==='finished'?'selected':''}>Finished</option>
+            </select>
+            <select class="select-pill" onchange="setSort(this.value)">
+              <option value="added_desc" ${state.sortBy==='added_desc'?'selected':''}>Recently added</option>
+              <option value="title_asc" ${state.sortBy==='title_asc'?'selected':''}>Title A–Z</option>
+              <option value="author_asc" ${state.sortBy==='author_asc'?'selected':''}>Author A–Z</option>
+              <option value="pages_desc" ${state.sortBy==='pages_desc'?'selected':''}>Longest first</option>
+              <option value="pages_asc" ${state.sortBy==='pages_asc'?'selected':''}>Shortest first</option>
+              <option value="year_desc" ${state.sortBy==='year_desc'?'selected':''}>Newest edition</option>
+              <option value="rating_desc" ${state.sortBy==='rating_desc'?'selected':''}>Highest rated</option>
+            </select>
+            <div class="seg">
+              <button type="button" class="${vm==='grid'?'on':''}" onclick="setView('grid')">Covers</button>
+              <button type="button" class="${vm==='shelf'?'on':''}" onclick="setView('shelf')">Spines</button>
+              <button type="button" class="${vm==='list'?'on':''}" onclick="setView('list')">List</button>
+            </div>
+          </div>
+        </div>
+        ${bodyHtml}
+      </div>
+    </section>`;
+
+  document.getElementById('libSearch').addEventListener('input', e => {
+    state.search = e.target.value;
+    renderLibrary(main);
+    const inp = document.getElementById('libSearch');
+    inp.focus();
+    inp.setSelectionRange(inp.value.length, inp.value.length);
+  });
+}
+
+function renderSeries(main) {
+  const map = {};
+  ownedBooks().filter(b => !!b.series).forEach(b => {
+    map[b.series] = map[b.series] || [];
+    map[b.series].push(b);
+  });
+  const entries = Object.entries(map).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  main.innerHTML = entries.map(([name, books]) => {
+    books.sort((a, b) => (parseFloat(a.volume) || 999) - (parseFloat(b.volume) || 999));
+    return `
+      <section class="credit">
+        <div class="role">
+          <h2>${esc(name)}</h2>
+          <p class="hint">${books.length} ${books.length === 1 ? 'volume' : 'volumes'} owned</p>
+        </div>
+        <div class="credit-body">
+          <div class="cover-grid">
+            ${books.map(b => `
+              <article class="book-card" onclick="openDetail('${esc(b.id)}')">
+                <div class="cover-wrap">
+                  ${renderCoverHtml(b)}
+                  ${b.volume ? `<span class="badge-top">#${esc(b.volume)}</span>` : ''}
+                </div>
+                <div class="book-meta">
+                  <div class="book-title">${esc(b.title)}</div>
+                  <div class="book-author">${esc(b.author)}</div>
+                </div>
+              </article>`).join('')}
+          </div>
+        </div>
+      </section>`;
+  }).join('') || '<section class="credit"><div class="role"><h2>Series</h2></div><div class="credit-body"><div class="gcard"><p class="muted">No series books yet.</p></div></div></section>';
+}
+
+function renderWishlist(main) {
+  const items = state.books.filter(b => b.status === 'wishlist');
+  main.innerHTML = `
+    <section class="credit">
+      <div class="role">
+        <h2>To Buy</h2>
+        <p class="hint">${items.length} book(s) on your wishlist.</p>
+        <button type="button" class="btn small primary" style="margin-top:8px;width:fit-content" onclick="openForm(null,'wishlist')">+ Add wishlist</button>
+      </div>
+      <div class="credit-body">
+        ${!items.length ? '<div class="gcard"><p class="muted">Your wishlist is empty. Add physical editions you plan to pick up next.</p></div>' : `
+          <div style="display:grid;gap:14px">
+            ${items.map(b => `
+              <div class="gcard" style="grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:start">
+                <div class="cover-wrap" style="width:72px" onclick="openDetail('${esc(b.id)}')">${renderCoverHtml(b)}</div>
+                <div style="display:grid;gap:6px">
+                  <strong style="font-size:16px;cursor:pointer" onclick="openDetail('${esc(b.id)}')">${esc(b.title)}</strong>
+                  <div class="muted" style="font-size:13.5px">${esc(b.author)} · ${esc(b.publisher || '')}</div>
+                  <div style="display:flex;gap:8px;padding-top:4px">
+                    <button type="button" class="btn small primary" onclick="acquireBook('${esc(b.id)}')">Acquired → Move to Shelf</button>
+                    <button type="button" class="btn small" onclick="openForm('${esc(b.id)}')">Edit</button>
+                  </div>
+                </div>
+              </div>`).join('')}
+          </div>`}
+      </div>
+    </section>`;
+}
+
+function renderQuotes(main) {
+  const all = [];
+  state.books.forEach(b => (b.quotes || []).forEach(q => all.push({ ...q, bookId: b.id, title: b.title, author: b.author })));
+  main.innerHTML = `
+    <section class="credit">
+      <div class="role">
+        <h2>Passages</h2>
+        <p class="hint">${all.length} saved quote(s).</p>
+        <button type="button" class="btn small primary" style="margin-top:8px;width:fit-content" onclick="openQuoteDialog()">+ Add quote</button>
+      </div>
+      <div class="credit-body">
+        ${!all.length ? '<div class="gcard"><p class="muted">No quotes saved yet. Save passages with page numbers as you read.</p></div>' : all.map(q => `
+          <div class="quote-card">
+            <p>“${esc(q.text)}”</p>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px">
+              <button type="button" class="linkish" onclick="openDetail('${esc(q.bookId)}')">${esc(q.title)} — ${esc(q.author)}${q.page ? ' · p. ' + q.page : ''}</button>
+              <button type="button" class="btn small danger" onclick="removeQuote('${esc(q.bookId)}','${esc(q.id)}')">Delete</button>
+            </div>
+          </div>`).join('')}
+      </div>
+    </section>`;
+}
+
+function renderLending(main) {
+  const lent = ownedBooks().filter(b => !!b.lentTo);
+  main.innerHTML = `
+    <section class="credit">
+      <div class="role"><h2>Currently Out</h2><p class="hint">${lent.length} copy/copies lent to friends.</p></div>
+      <div class="credit-body">
+        ${!lent.length ? '<div class="gcard"><p class="muted">All physical books are currently on your shelves. Open any volume to record a loan.</p></div>' : lent.map(b => `
+          <div class="gcard" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">
+            <div>
+              <strong style="cursor:pointer" onclick="openDetail('${esc(b.id)}')">${esc(b.title)}</strong>
+              <div class="mono" style="font-size:12.5px;color:var(--gold-ink);margin-top:3px">Lent to ${esc(b.lentTo)} · ${esc(b.lentDate || '—')}</div>
+            </div>
+            <button type="button" class="btn small primary" onclick="markReturned('${esc(b.id)}')">Mark returned</button>
+          </div>`).join('')}
+      </div>
+    </section>
+    <section class="credit">
+      <div class="role"><h2>History</h2><p class="hint">Returned copies.</p></div>
+      <div class="credit-body">
+        ${!state.lendingHistory.length ? '<div class="gcard"><p class="muted">No returned loans logged yet.</p></div>' : `
+          <div class="tbl-wrap"><table class="data">
+            <thead><tr><th>Book</th><th>Borrower</th><th>Dates</th></tr></thead>
+            <tbody>${state.lendingHistory.map(h => `<tr><td>${esc(h.bookTitle)}</td><td>${esc(h.borrower)}</td><td class="mono muted">${esc(h.lentDate)} → ${esc(h.returnedDate)}</td></tr>`).join('')}</tbody>
+          </table></div>`}
+      </div>
+    </section>`;
+}
+
+function renderStats(main) {
+  const owned = ownedBooks();
+  const countBy = fn => {
+    const m = {};
+    owned.forEach(b => { const k = fn(b); if (k) m[k] = (m[k] || 0) + 1; });
+    return Object.entries(m).sort((a, b) => b[1] - a[1]);
+  };
+  const topAuthors = countBy(b => b.author).slice(0, 12);
+  const topPubs = countBy(b => {
+    const p = (b.publisher || '').trim();
+    if (/oxford|oup/i.test(p)) return 'Oxford University Press';
+    if (/penguin/i.test(p)) return 'Penguin';
+    return p;
+  }).slice(0, 10);
+  const byShelf = state.shelves.map(s => [s.name, owned.filter(b => b.shelfId === s.id).length]).sort((a, b) => b[1] - a[1]);
+  const longest = [...owned].filter(b => b.pages > 0).sort((a, b) => b.pages - a.pages).slice(0, 6);
+  const shortest = [...owned].filter(b => b.pages > 0).sort((a, b) => a.pages - b.pages).slice(0, 6);
+
+  const barList = (rows, cls = '') => {
+    const mx = Math.max(1, ...rows.map(r => r[1]));
+    return `<div class="bars">${rows.map(([k, v]) => `<div class="bar-row"><span class="b-lbl" title="${esc(k)}">${esc(k)}</span><div class="bar-track"><div class="bar-fill ${cls}" style="width:${(v/mx)*100}%"></div></div><span class="b-val">${v}</span></div>`).join('')}</div>`;
+  };
+
+  main.innerHTML = `
+    <section class="credit">
+      <div class="role"><h2>Top Authors</h2><p class="hint">Most collected authors across your ${owned.length} volumes.</p></div>
+      <div class="credit-body">${barList(topAuthors)}</div>
+    </section>
+    <section class="credit">
+      <div class="role"><h2>Publishers</h2><p class="hint">Imprints on your shelves (Oxford editions grouped).</p></div>
+      <div class="credit-body">${barList(topPubs, 'lilac')}</div>
+    </section>
+    <section class="credit">
+      <div class="role"><h2>By Shelf</h2><p class="hint">Subject distribution.</p></div>
+      <div class="credit-body">${barList(byShelf)}</div>
+    </section>
+    <section class="credit">
+      <div class="role"><h2>Extremes</h2><p class="hint">Longest and shortest physical volumes.</p></div>
+      <div class="credit-body" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px">
+        <div class="gcard">
+          <div class="k">Longest Volumes</div>
+          ${longest.map(b => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:13.5px"><button type="button" class="linkish" style="text-align:left" onclick="openDetail('${esc(b.id)}')">${esc(b.title)}</button><span class="mono muted">${b.pages}p</span></div>`).join('')}
+        </div>
+        <div class="gcard">
+          <div class="k">Shortest Volumes</div>
+          ${shortest.map(b => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:13.5px"><button type="button" class="linkish" style="text-align:left" onclick="openDetail('${esc(b.id)}')">${esc(b.title)}</button><span class="mono muted">${b.pages}p</span></div>`).join('')}
+        </div>
+      </div>
+    </section>`;
+}
+
+function renderSettings(main) {
+  main.innerHTML = `
+    <section class="credit">
+      <div class="role"><h2>Import &amp; Export</h2><p class="hint">Drop a newer Bookshelf or Goodreads CSV anytime.</p></div>
+      <div class="credit-body">
+        <div style="display:flex;flex-wrap:wrap;gap:10px">
+          <button type="button" class="btn primary" onclick="document.getElementById('csvInput').click()">Import Bookshelf / Goodreads CSV</button>
+          <button type="button" class="btn" onclick="exportCSV()">Export CSV</button>
+          <button type="button" class="btn" onclick="exportJSON()">Export JSON backup</button>
+        </div>
+      </div>
+    </section>
+    <section class="credit">
+      <div class="role"><h2>Shelves</h2><p class="hint">Create or remove custom virtual shelves.</p></div>
+      <div class="credit-body">
+        <div style="display:flex;gap:8px;max-width:420px">
+          <input id="newShelfName" class="search-input" style="border-radius:8px" placeholder="New shelf name">
+          <button type="button" class="btn primary" onclick="addShelf()">Add</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          ${state.shelves.map(s => `<span class="chip" style="display:inline-flex;align-items:center;gap:8px">${esc(s.name)} ${state.shelves.length > 1 ? `<button type="button" onclick="deleteShelf('${esc(s.id)}')" style="border:0;background:none;color:var(--danger);cursor:pointer;padding:0">×</button>` : ''}</span>`).join('')}
+        </div>
+      </div>
+    </section>
+    <section class="credit">
+      <div class="role"><h2>This Browser</h2><p class="hint">Reset local edits back to the 23 Dec 2026 export.</p></div>
+      <div class="credit-body">
+        <button type="button" class="btn" onclick="resetToExport()">Restore 23 Dec 2026 Export (${INITIAL.books.length} books)</button>
+      </div>
+    </section>`;
+}
+
+/* ---------- Detail & Form Dialogs ---------- */
+const dlg = document.getElementById('dlg');
+
+function openDetail(id) {
+  const b = state.books.find(x => String(x.id) === String(id));
+  if (!b) return;
+  const pct = b.pages ? Math.min(100, Math.round(((b.currentPage || 0) / b.pages) * 100)) : 0;
+  const steps = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+
+  dlg.innerHTML = `
+    <div class="dlg-head">
+      <h2>${esc(b.title)}</h2>
+      <button type="button" class="btn small" onclick="dlg.close()">Close</button>
+    </div>
+    <div class="dlg-body">
+      <div style="display:grid;grid-template-columns:145px minmax(0,1fr);gap:20px;align-items:start">
+        <div class="cover-wrap" style="width:145px">${renderCoverHtml(b)}</div>
+        <div style="display:grid;gap:8px">
+          <div style="font-size:17px;font-weight:600;color:var(--gold-ink)">${esc(b.author)}</div>
+          <div class="mono muted" style="font-size:12.5px;line-height:1.6">
+            ${b.translators ? 'Translator: ' + esc(b.translators) + '<br>' : ''}
+            ${b.editors ? 'Editor: ' + esc(b.editors) + '<br>' : ''}
+            ${b.series ? 'Series: ' + esc(b.series) + (b.volume ? ' #' + esc(b.volume) : '') + '<br>' : ''}
+            ${esc(shelfName(b.shelfId))} · ${esc(b.format || 'Paperback')}${b.condition ? ' · ' + esc(b.condition) : ''}<br>
+            ISBN ${esc(b.isbn || '—')} · ${esc(b.publisher || '—')} ${b.year ? '(' + b.year + ')' : ''} · ${b.pages || '—'}p<br>
+            ${b.location ? 'Rack: ' + esc(b.location) + '<br>' : ''}
+            Added ${esc(b.addedAt || '—')}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:4px">
+            ${['unread','reading','finished','wishlist'].map(st => `<button type="button" class="chip" aria-pressed="${b.status===st}" onclick="setBookStatus('${esc(b.id)}','${st}')">${st}</button>`).join('')}
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="mono muted" style="font-size:12px">RATING</span>
+            <select class="select-pill" onchange="setBookRating('${esc(b.id)}',this.value)">
+              ${steps.map(r => `<option value="${r}" ${Number(b.rating)===r?'selected':''}>${r===0?'Unrated':r.toFixed(1)+' ★'}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      ${b.description ? `<div class="gcard"><div class="k">Synopsis</div><p style="margin:0;color:var(--ink-2);font-size:14px;line-height:1.55">${esc(b.description)}</p></div>` : ''}
+
+      ${b.status !== 'wishlist' ? `
+      <div class="gcard">
+        <div class="k">Reading Progress · ${b.currentPage || 0} / ${b.pages || 0} pages (${pct}%)</div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <input id="dPageRange" type="range" min="0" max="${b.pages || 500}" value="${b.currentPage || 0}" style="flex:1;accent-color:var(--gold)" oninput="document.getElementById('dPageNum').value=this.value">
+          <input id="dPageNum" type="number" min="0" max="${b.pages || 5000}" value="${b.currentPage || 0}" style="width:78px;padding:5px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg)">
+          <button type="button" class="btn small primary" onclick="saveProgress('${esc(b.id)}')">Log</button>
+        </div>
+      </div>
+      <div class="gcard">
+        <div class="k">Physical Lending</div>
+        ${b.lentTo ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <span>Lent to <strong style="color:var(--gold-ink)">${esc(b.lentTo)}</strong> on ${esc(b.lentDate || '—')}</span>
+            <button type="button" class="btn small primary" onclick="markReturned('${esc(b.id)}',true)">Mark returned</button>
+          </div>` : `
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <input id="lendName" placeholder="Borrower name" style="flex:1;min-width:140px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)">
+            <input id="lendNote" placeholder="Note (optional)" style="flex:1;min-width:140px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)">
+            <button type="button" class="btn small" onclick="lendCopy('${esc(b.id)}')">Lend copy</button>
+          </div>`}
+      </div>` : ''}
+
+      <div class="field">
+        <label>Personal Notes &amp; Review</label>
+        <textarea id="dReview" rows="2">${esc(b.review || '')}</textarea>
+        <div style="display:flex;justify-content:space-between;padding-top:6px">
+          <div style="display:flex;gap:8px">
+            <button type="button" class="btn small" onclick="dlg.close();openForm('${esc(b.id)}')">Edit details</button>
+            <button type="button" class="btn small danger" onclick="deleteBook('${esc(b.id)}')">Delete</button>
+          </div>
+          <button type="button" class="btn small primary" onclick="saveReview('${esc(b.id)}')">Save notes</button>
+        </div>
+      </div>
+    </div>`;
+  dlg.showModal();
+}
+
+function openForm(editId = null, defaultStatus = 'unread') {
+  const b = editId ? state.books.find(x => String(x.id) === String(editId)) : null;
+  dlg.innerHTML = `
+    <div class="dlg-head">
+      <h2>${b ? 'Edit Book' : 'Add Physical Book'}</h2>
+      <button type="button" class="btn small" onclick="dlg.close()">Close</button>
+    </div>
+    <div class="dlg-body">
+      <div class="gcard">
+        <div class="k">Lookup by ISBN or Title (Open Library)</div>
+        <div style="display:flex;gap:8px">
+          <input id="olQuery" placeholder="e.g. 9780143102434 or Middlemarch" style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)">
+          <button type="button" class="btn small primary" onclick="searchOL()">Search</button>
+        </div>
+        <div id="olRes" style="display:grid;gap:6px"></div>
+      </div>
+      <form id="bookForm" class="form-grid">
+        <div class="field full"><label>Title *</label><input id="fTitle" required value="${esc(b?.title || '')}"></div>
+        <div class="field"><label>Author *</label><input id="fAuthor" required value="${esc(b?.author || '')}"></div>
+        <div class="field"><label>ISBN-13 (loads cover)</label><input id="fIsbn" value="${esc(b?.isbn || '')}"></div>
+        <div class="field"><label>Publisher</label><input id="fPub" value="${esc(b?.publisher || '')}"></div>
+        <div class="field"><label>Year</label><input id="fYear" type="number" value="${esc(b?.year || '')}"></div>
+        <div class="field"><label>Pages</label><input id="fPages" type="number" value="${esc(b?.pages || '')}"></div>
+        <div class="field"><label>Shelf</label><select id="fShelf">${state.shelves.map(s=>`<option value="${esc(s.id)}" ${(b?.shelfId||state.filterShelf)===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>Status</label><select id="fStatus">${['unread','reading','finished','wishlist'].map(st=>`<option value="${st}" ${(b?.status||defaultStatus)===st?'selected':''}>${st}</option>`).join('')}</select></div>
+        <div class="field"><label>Format</label><select id="fFormat">${['Paperback','Hardcover','Ebook'].map(f=>`<option value="${f}" ${(b?.format||'Paperback')===f?'selected':''}>${f}</option>`).join('')}</select></div>
+        <div class="field"><label>Series</label><input id="fSeries" value="${esc(b?.series || '')}"></div>
+        <div class="field"><label>Rack Location</label><input id="fLoc" placeholder="Study · Top Shelf" value="${esc(b?.location || '')}"></div>
+        <div class="field full" style="display:flex;justify-content:flex-end;gap:8px;padding-top:6px">
+          <button type="button" class="btn" onclick="dlg.close()">Cancel</button>
+          <button type="submit" class="btn primary">Save Book</button>
+        </div>
+      </form>
+    </div>`;
+  dlg.showModal();
+
+  document.getElementById('bookForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const today = new Date().toISOString().slice(0, 10);
+    const pages = parseInt(document.getElementById('fPages').value, 10) || 0;
+    const status = document.getElementById('fStatus').value;
+    const data = {
+      title: document.getElementById('fTitle').value.trim(),
+      author: document.getElementById('fAuthor').value.trim(),
+      isbn: document.getElementById('fIsbn').value.trim(),
+      publisher: document.getElementById('fPub').value.trim(),
+      year: parseInt(document.getElementById('fYear').value, 10) || '',
+      pages,
+      shelfId: document.getElementById('fShelf').value,
+      status,
+      format: document.getElementById('fFormat').value,
+      series: document.getElementById('fSeries').value.trim(),
+      location: document.getElementById('fLoc').value.trim()
+    };
+    if (b) {
+      Object.assign(b, data);
+      if (status === 'finished') { b.currentPage = pages || b.currentPage; if (!b.finishDate) b.finishDate = today; }
+    } else {
+      state.books.unshift({
+        id: 'bk_' + Date.now(), ...data,
+        currentPage: status === 'finished' ? pages : 0,
+        tags: [], categories: [], rating: 0, review: '', description: '',
+        finishDate: status === 'finished' ? today : '',
+        lentTo: '', lentDate: '', lentNote: '', addedAt: today, quotes: []
+      });
+    }
+    save(); dlg.close(); render(); toast(b ? 'Book updated.' : 'Book added.');
+  });
+}
+
+async function searchOL() {
+  const q = document.getElementById('olQuery').value.trim();
+  if (!q) return;
+  const out = document.getElementById('olRes');
+  out.innerHTML = '<span class="muted" style="font-size:12.5px">Searching Open Library…</span>';
+  try {
+    const r = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=5`);
+    const j = await r.json();
+    const docs = j.docs || [];
+    if (!docs.length) { out.innerHTML = '<span class="muted" style="font-size:12.5px">No matches found.</span>'; return; }
+    window._olDocs = docs;
+    out.innerHTML = docs.map((d, i) => `
+      <button type="button" class="btn small" style="justify-content:space-between;border-radius:8px;width:100%" onclick="fillOL(${i})">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.title)} — ${esc((d.author_name&&d.author_name[0])||'')}</span>
+        <span class="mono" style="color:var(--gold-ink)">Use</span>
+      </button>`).join('');
+  } catch (err) {
+    out.innerHTML = '<span class="muted" style="font-size:12.5px">Lookup unreachable right now. Enter manually below.</span>';
+  }
+}
+
+function fillOL(i) {
+  const d = (window._olDocs || [])[i];
+  if (!d) return;
+  document.getElementById('fTitle').value = d.title || '';
+  document.getElementById('fAuthor').value = (d.author_name && d.author_name[0]) || '';
+  document.getElementById('fYear').value = d.first_publish_year || '';
+  document.getElementById('fPages').value = d.number_of_pages_median || '';
+  document.getElementById('fPub').value = (d.publisher && d.publisher[0]) || '';
+  document.getElementById('fIsbn').value = (d.isbn || []).find(x => x.length === 13) || (d.isbn && d.isbn[0]) || '';
+  document.getElementById('olRes').innerHTML = '';
+  toast('Auto-filled from Open Library.');
+}
+
+function openQuoteDialog() {
+  if (!state.books.length) return toast('Add a book first.');
+  dlg.innerHTML = `
+    <div class="dlg-head"><h2>Add Quote</h2><button type="button" class="btn small" onclick="dlg.close()">Close</button></div>
+    <form id="qForm" class="dlg-body">
+      <div class="field"><label>Book</label><select id="qBook">${state.books.map(b=>`<option value="${esc(b.id)}">${esc(b.title)}</option>`).join('')}</select></div>
+      <div class="field"><label>Passage *</label><textarea id="qTxt" rows="3" required></textarea></div>
+      <div class="field"><label>Page</label><input id="qPg" type="number" min="1"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" onclick="dlg.close()">Cancel</button><button type="submit" class="btn primary">Save</button></div>
+    </form>`;
+  dlg.showModal();
+  document.getElementById('qForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const b = state.books.find(x => String(x.id) === String(document.getElementById('qBook').value));
+    if (!b) return;
+    b.quotes = b.quotes || [];
+    b.quotes.unshift({ id: 'q_' + Date.now(), text: document.getElementById('qTxt').value.trim(), page: parseInt(document.getElementById('qPg').value, 10) || '' });
+    save(); dlg.close(); render(); toast('Quote saved.');
+  });
+}
+
+/* ---------- Mutations ---------- */
+function goNav(nav, status = null) { state.nav = nav; if (status) state.filterStatus = status; render(); }
+function setShelf(id) { state.filterShelf = id; render(); }
+function setStatusFilter(st) { state.filterStatus = st; render(); }
+function setFormatFilter(f) { state.filterFormat = f; render(); }
+function setSort(s) { state.sortBy = s; render(); }
+function setView(v) { state.viewMode = v; render(); }
+function setBookStatus(id, st) {
+  const b = state.books.find(x => String(x.id) === String(id));
+  if (!b) return;
+  b.status = st;
+  if (st === 'finished') { b.currentPage = b.pages || b.currentPage; b.finishDate = b.finishDate || new Date().toISOString().slice(0, 10); }
+  save(); openDetail(id); render();
+}
+function setBookRating(id, r) {
+  const b = state.books.find(x => String(x.id) === String(id));
+  if (!b) return;
+  b.rating = parseFloat(r) || 0;
+  save(); render();
+}
+function saveProgress(id) {
+  const b = state.books.find(x => String(x.id) === String(id));
+  if (!b) return;
+  const p = Math.max(0, parseInt(document.getElementById('dPageNum').value, 10) || 0);
+  b.currentPage = b.pages ? Math.min(b.pages, p) : p;
+  if (b.pages && b.currentPage >= b.pages) { b.status = 'finished'; b.finishDate = b.finishDate || new Date().toISOString().slice(0, 10); }
+  else if (b.currentPage > 0 && b.status === 'unread') b.status = 'reading';
+  save(); openDetail(id); render(); toast('Progress logged.');
+}
+function lendCopy(id) {
+  const b = state.books.find(x => String(x.id) === String(id));
+  const name = document.getElementById('lendName').value.trim();
+  if (!b || !name) return toast('Enter borrower name.');
+  b.lentTo = name;
+  b.lentDate = new Date().toISOString().slice(0, 10);
+  b.lentNote = document.getElementById('lendNote').value.trim();
+  save(); openDetail(id); render(); toast(`Lent to ${name}.`);
+}
+function markReturned(id, reopen = false) {
+  const b = state.books.find(x => String(x.id) === String(id));
+  if (!b || !b.lentTo) return;
+  state.lendingHistory.unshift({ bookTitle: b.title, borrower: b.lentTo, lentDate: b.lentDate, returnedDate: new Date().toISOString().slice(0, 10) });
+  b.lentTo = ''; b.lentDate = ''; b.lentNote = '';
+  save(); if (reopen) openDetail(id); render(); toast('Marked returned.');
+}
+function saveReview(id) {
+  const b = state.books.find(x => String(x.id) === String(id));
+  if (!b) return;
+  b.review = document.getElementById('dReview').value.trim();
+  save(); render(); toast('Notes saved.');
+}
+function deleteBook(id) {
+  state.books = state.books.filter(x => String(x.id) !== String(id));
+  save(); dlg.close(); render(); toast('Book deleted.');
+}
+function acquireBook(id) {
+  const b = state.books.find(x => String(x.id) === String(id));
+  if (!b) return;
+  b.status = 'unread'; save(); render(); toast(`Moved "${b.title}" to your shelf.`);
+}
+function removeQuote(bookId, qId) {
+  const b = state.books.find(x => String(x.id) === String(bookId));
+  if (!b) return;
+  b.quotes = (b.quotes || []).filter(q => q.id !== qId);
+  save(); render(); toast('Quote removed.');
+}
+function addShelf() {
+  const name = document.getElementById('newShelfName').value.trim();
+  if (!name) return;
+  state.shelves.push({ id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString().slice(-3), name });
+  save(); render(); toast(`Added shelf "${name}".`);
+}
+function deleteShelf(id) {
+  if (state.shelves.length <= 1) return;
+  state.shelves = state.shelves.filter(s => s.id !== id);
+  const fb = state.shelves[0].id;
+  state.books.forEach(b => { if (b.shelfId === id) b.shelfId = fb; });
+  if (state.filterShelf === id) state.filterShelf = 'all';
+  save(); render();
+}
+function resetToExport() {
+  state.books = JSON.parse(JSON.stringify(INITIAL.books));
+  state.shelves = JSON.parse(JSON.stringify(INITIAL.shelves));
+  save(); render(); toast(`Restored ${INITIAL.books.length} books from 23 Dec 2026 export.`);
+}
+
+/* ---------- CSV / JSON Import & Export ---------- */
+function parseCSV(text) {
+  const rows = []; let row = [], cur = '', inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      if (inQ && text[i+1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (c === ',' && !inQ) { row.push(cur); cur = ''; }
+    else if ((c === '\n' || c === '\r') && !inQ) {
+      if (c === '\r' && text[i+1] === '\n') i++;
+      row.push(cur); if (row.some(x => x.trim())) rows.push(row);
+      row = []; cur = '';
+    } else cur += c;
+  }
+  row.push(cur); if (row.some(x => x.trim())) rows.push(row);
+  return rows;
+}
+
+function classifyCat(cats) {
+  const c = (cats || '').toLowerCase();
+  if (/history|british|european|world war|empire|india/.test(c)) return 'history';
+  if (/philosophy|political|economics|sociology|law/.test(c)) return 'philosophy-politics';
+  if (/crime|mystery|thriller|detective/.test(c)) return 'crime-mystery';
+  if (/literary studies|literary essays|criticism|biography|memoir|essays/.test(c)) return 'essays-criticism';
+  if (/classics/.test(c)) return 'classics';
+  if (/fiction|novel|humour|humor|drama|plays|poetry/.test(c)) return 'fiction';
+  return state.shelves[0]?.id || 'general';
+}
+
+function importFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const txt = String(reader.result || '').replace(/^\uFEFF/, '');
+      if (file.name.toLowerCase().endsWith('.json')) {
+        const d = JSON.parse(txt);
+        const arr = Array.isArray(d) ? d : (d.books || []);
+        if (!arr.length) return toast('No books in JSON.');
+        if (Array.isArray(d.shelves) && d.shelves.length) state.shelves = d.shelves;
+        state.books = arr; save(); render(); toast(`Imported ${arr.length} books.`);
+      } else {
+        const rows = parseCSV(txt);
+        if (rows.length < 2) return toast('CSV looks empty.');
+        const hdr = rows[0].map(h => h.trim().toLowerCase());
+        const col = names => hdr.findIndex(h => names.some(n => h === n));
+        const g = (r, idx) => idx >= 0 && r[idx] ? r[idx].trim() : '';
+
+        const iTitle = col(['title']), iAuthor = col(['authors', 'author']), iIsbn = col(['isbn', 'isbn13']);
+        const iPub = col(['publisher']), iPages = col(['page count', 'number of pages', 'pages']);
+        const iPubAt = col(['published at', 'year published', 'year']), iFmt = col(['format']);
+        const iCat = col(['categories', 'bookshelves', 'shelves']), iSeries = col(['series']), iVol = col(['volume']);
+        const iRead = col(['read', 'exclusive shelf', 'status']), iWish = col(['wishlist']), iRat = col(['my rating', 'rating']);
+        const iDesc = col(['description']), iAdded = col(['date added']), iRev = col(['review', 'my review', 'short note']);
+        const iTrans = col(['translators']), iEd = col(['editors']), iLoan = col(['loan name', 'lent to']);
+
+        const imported = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          const title = g(r, iTitle);
+          if (!title) continue;
+          const isWish = g(r, iWish) === '1' || g(r, iRead).toLowerCase().includes('wish');
+          const rd = g(r, iRead).toLowerCase();
+          const status = isWish ? 'wishlist' : ((rd === '1' || rd === 'read' || rd === 'finished') ? 'finished' : (rd.includes('reading') ? 'reading' : 'unread'));
+          const pages = parseInt(g(r, iPages), 10) || 0;
+          const pubAt = g(r, iPubAt);
+          const yr = pubAt.length >= 4 && /^\d{4}/.test(pubAt) ? parseInt(pubAt.slice(0, 4), 10) : '';
+          const fmt = g(r, iFmt).toLowerCase();
+          imported.push({
+            id: 'csv_' + i + '_' + Date.now(),
+            title,
+            author: g(r, iAuthor) || 'Unknown',
+            translators: g(r, iTrans),
+            editors: g(r, iEd),
+            isbn: g(r, iIsbn).replace(/[^0-9Xx]/g, ''),
+            publisher: g(r, iPub),
+            year: yr,
+            pages,
+            currentPage: status === 'finished' ? pages : 0,
+            format: fmt === 'hardcover' ? 'Hardcover' : (fmt === 'ebook' ? 'Ebook' : 'Paperback'),
+            series: g(r, iSeries),
+            volume: g(r, iVol),
+            categories: g(r, iCat).split(',').map(x => x.trim()).filter(Boolean),
+            shelfId: classifyCat(g(r, iCat)),
+            location: '', tags: [], status,
+            rating: parseFloat(g(r, iRat)) || 0,
+            review: g(r, iRev),
+            description: g(r, iDesc),
+            lentTo: g(r, iLoan), lentDate: '', lentNote: '',
+            addedAt: g(r, iAdded) || new Date().toISOString().slice(0, 10),
+            quotes: []
+          });
+        }
+        if (!imported.length) return toast('No valid rows found in CSV.');
+        state.books = imported;
+        save(); render(); toast(`Loaded ${imported.length} books from CSV.`);
+      }
+    } catch (e) { toast('Could not parse file.'); }
+  };
+  reader.readAsText(file);
+}
+
+function dl(name, content, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+function exportJSON() { dl('ex-libris-backup.json', JSON.stringify({ books: state.books, shelves: state.shelves, goal: state.goal, lendingHistory: state.lendingHistory }, null, 2), 'application/json'); }
+function exportCSV() {
+  const hdr = ['Title','Authors','ISBN','Publisher','Published At','Page Count','Format','Series','Volume','Categories','Status','My Rating','Loan Name','Review','Date added'];
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = state.books.map(b => [b.title,b.author,b.isbn,b.publisher,b.year,b.pages,b.format,b.series,b.volume,(b.categories||[]).join(', '),b.status,b.rating,b.lentTo,b.review,b.addedAt].map(q).join(','));
+  dl('ex-libris-library.csv', [hdr.join(','), ...rows].join('\n'), 'text/csv');
+}
+
+document.querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', () => goNav(b.dataset.nav)));
+document.getElementById('homeBtn').addEventListener('click', () => { state.filterShelf = 'all'; state.filterStatus = 'all'; state.filterFormat = 'all'; goNav('library'); });
+document.getElementById('btnAddBook').addEventListener('click', () => openForm());
+document.getElementById('btnImportTop').addEventListener('click', () => document.getElementById('csvInput').click());
+document.getElementById('footSettingsBtn').addEventListener('click', () => goNav('settings'));
+document.getElementById('csvInput').addEventListener('change', e => { if (e.target.files[0]) importFile(e.target.files[0]); e.target.value = ''; });
+
+const veil = document.getElementById('dropVeil');
+window.addEventListener('dragover', e => { e.preventDefault(); veil.hidden = false; });
+window.addEventListener('dragleave', e => { if (!e.relatedTarget) veil.hidden = true; });
+window.addEventListener('drop', e => {
+  e.preventDefault(); veil.hidden = true;
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) importFile(e.dataTransfer.files[0]);
+});
+
+load();
+render();
+</script>
+</body>
+</html>

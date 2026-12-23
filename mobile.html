@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#14181C">
+<title>Ex Libris Mobile</title>
+<script src="books.js"></script>
+<style>
+:root {
+  --bg: #14181C;
+  --bg-deep: #0D1013;
+  --surface: #1C2329;
+  --surface-2: #252E37;
+  --surface-3: #303B46;
+  --line: rgba(255, 255, 255, .07);
+  --line-2: rgba(255, 255, 255, .13);
+  --ink: #FFFFFF;
+  --ink-1: #D9E2EA;
+  --ink-2: #9BABBB;
+  --muted: #8A9BAC;
+  --green: #00E054;
+  --blue: #40BCF4;
+  --hi: #F2C14E;
+  --danger: #FF7A7A;
+  --glass: rgba(20, 24, 28, .88);
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --top: env(safe-area-inset-top, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  --navbar: 52px;
+  --tabbar: 58px;
+  --gutter: max(14px, env(safe-area-inset-left, 0px));
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--ink-2); font-family: var(--sans); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--blue); text-decoration: none; }
+h1, h2, h3 { margin: 0; color: var(--ink); }
+.num { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); }
+
+.app { max-width: 520px; margin: 0 auto; min-height: 100vh; position: relative; }
+@media (min-width: 560px) { .app { border-inline: 1px solid var(--line); } }
+
+.top {
+  position: fixed; z-index: 30; inset: 0 0 auto; padding-top: var(--top);
+  background: var(--glass); -webkit-backdrop-filter: saturate(170%) blur(20px); backdrop-filter: saturate(170%) blur(20px);
+  border-bottom: 1px solid var(--line);
+}
+.nav {
+  max-width: 520px; margin: 0 auto; height: var(--navbar);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding-inline: var(--gutter);
+}
+.nav h1 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.nav-pill {
+  border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink);
+  border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.nav-pill.green { background: var(--green); border-color: var(--green); color: #09130c; }
+
+.screen {
+  padding: calc(var(--top) + var(--navbar) + 12px) var(--gutter) calc(var(--tabbar) + var(--bottom) + 28px);
+  display: grid; gap: 14px;
+}
+
+.search {
+  width: 100%; padding: 10px 14px; border-radius: 12px;
+  border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 14.5px;
+}
+.search:focus { outline: none; border-color: var(--blue); }
+
+.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-1);
+  border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; }
+.kpi .v { font-size: 20px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.kpi .l { font-size: 11.5px; color: var(--muted); }
+
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+.poster-card { display: grid; gap: 5px; align-content: start; cursor: pointer; }
+.poster {
+  position: relative; aspect-ratio: 2 / 3; border-radius: 7px; overflow: hidden;
+  background: var(--surface-2); border: 1px solid var(--line-2);
+}
+.poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.poster-fb {
+  width: 100%; height: 100%; padding: 9px 8px; display: flex; flex-direction: column;
+  justify-content: space-between; background: linear-gradient(160deg, var(--surface-2), var(--bg-deep));
+  border-left: 3px solid var(--hi);
+}
+.poster-fb .t { font-size: 11.5px; font-weight: 700; color: var(--ink); line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.poster-fb .a { font-size: 10px; color: var(--hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-badge {
+  position: absolute; top: 5px; right: 5px; padding: 1px 6px; border-radius: 999px;
+  font-size: 9.5px; font-weight: 700; background: rgba(13, 16, 19, .88); color: var(--hi); border: 1px solid var(--hi);
+}
+.p-title { font-size: 12px; font-weight: 600; color: var(--ink-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+.card h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.bar-row { display: grid; grid-template-columns: 125px minmax(0, 1fr) 34px; gap: 8px; align-items: center; font-size: 13px; }
+.bar-row span:first-child { color: var(--ink-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-bg { height: 8px; background: var(--surface-3); border-radius: 999px; overflow: hidden; }
+.bar-fg { height: 100%; background: var(--green); border-radius: 999px; }
+.bar-fg.blue { background: var(--blue); }
+
+/* Bottom Tabbar */
+.tabbar {
+  position: fixed; z-index: 30; inset: auto 0 0;
+  background: var(--glass); -webkit-backdrop-filter: saturate(170%) blur(20px); backdrop-filter: saturate(170%) blur(20px);
+  border-top: 1px solid var(--line); padding-bottom: var(--bottom);
+}
+.tabbar nav {
+  max-width: 520px; margin: 0 auto; height: var(--tabbar);
+  display: grid; grid-template-columns: repeat(5, 1fr);
+}
+.tabbar button {
+  border: 0; background: none; color: var(--muted); font-size: 11px; font-weight: 600;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
+}
+.tabbar button[aria-current="page"] { color: var(--green); }
+.tabbar svg { width: 20px; height: 20px; }
+
+/* Slide-up Sheet Dialog */
+dialog.sheet {
+  margin: auto 0 0; padding: 0; width: 100%; max-width: 520px; max-height: 88vh;
+  background: var(--surface); color: var(--ink-1); border: 1px solid var(--line-2); border-bottom: 0;
+  border-radius: 18px 18px 0 0; overflow: hidden;
+}
+@media (min-width: 520px) { dialog.sheet { margin-inline: auto; } }
+dialog.sheet::backdrop { background: rgba(0, 0, 0, .72); }
+.sheet-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--surface-2);
+}
+.sheet-head h2 { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-body { padding: 16px; overflow-y: auto; max-height: calc(88vh - 58px); display: grid; gap: 14px; }
+.field { display: grid; gap: 5px; }
+.field label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.field input, .field select, .field textarea {
+  padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--ink);
+}
+.toast {
+  position: fixed; bottom: calc(var(--tabbar) + 14px); left: 50%; transform: translateX(-50%);
+  z-index: 60; background: var(--surface-3); color: var(--ink); padding: 8px 14px;
+  border-radius: 999px; font-size: 13px; border: 1px solid var(--line-2);
+}
+.toast[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="nav">
+      <h1 id="navTitle">Ex Libris</h1>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="nav-pill" id="btnImportM">Import</button>
+        <button type="button" class="nav-pill green" id="btnAddM">+ Add</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="screen" id="screen"></main>
+</div>
+
+<div class="tabbar">
+  <nav aria-label="Sections">
+    <button type="button" data-tab="library" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      Library
+    </button>
+    <button type="button" data-tab="series">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="16" rx="1"/><rect x="17" y="4" width="4" height="16" rx="1"/></svg>
+      Series
+    </button>
+    <button type="button" data-tab="stats">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="4" height="9" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="16" y="8" width="4" height="12" rx="1"/></svg>
+      Stats
+    </button>
+    <button type="button" data-tab="quotes">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg>
+      Quotes
+    </button>
+    <button type="button" data-tab="more">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+      More
+    </button>
+  </nav>
+</div>
+
+<input id="csvInputM" type="file" accept=".csv,.json,text/csv,application/json" hidden>
+<dialog class="sheet" id="sheet"></dialog>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const STORAGE_KEY = 'ex_libris_sjnift_v2';
+const INITIAL = window.EX_LIBRIS_INITIAL || { shelves: [{ id: 'general', name: 'General' }], books: [] };
+
+let state = {
+  books: [],
+  shelves: [],
+  lendingHistory: [],
+  goal: { year: 2026, target: 12 },
+  tab: 'library',
+  shelf: 'all',
+  search: ''
+};
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && Array.isArray(p.books) && p.books.length) {
+        state.books = p.books;
+        state.shelves = p.shelves?.length ? p.shelves : JSON.parse(JSON.stringify(INITIAL.shelves));
+        state.lendingHistory = p.lendingHistory || [];
+        state.goal = Object.assign(state.goal, p.goal || {});
+        return;
+      }
+    }
+  } catch (e) {}
+  state.books = JSON.parse(JSON.stringify(INITIAL.books));
+  state.shelves = JSON.parse(JSON.stringify(INITIAL.shelves));
+}
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      books: state.books, shelves: state.shelves, lendingHistory: state.lendingHistory, goal: state.goal
+    }));
+  } catch (e) {}
+}
+function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.hidden = false; clearTimeout(window._mt); window._mt = setTimeout(() => t.hidden = true, 2400); }
+function coverUrl(isbn) { const c = String(isbn||'').replace(/[^0-9Xx]/g,''); return c ? `https://covers.openlibrary.org/b/isbn/${c}-M.jpg?default=false` : ''; }
+function posterHtml(b) {
+  const fb = `<div class="poster-fb"><div class="t">${esc(b.title)}</div><div class="a">${esc(b.author)}</div></div>`;
+  const u = coverUrl(b.isbn);
+  return u ? `<img src="${u}" alt="${esc(b.title)}" loading="lazy" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(fb)}">` : fb;
+}
+function owned() { return state.books.filter(b => b.status !== 'wishlist'); }
+function shelfName(id) { return (state.shelves.find(s => s.id === id) || {}).name || 'General'; }
+
+function render() {
+  document.querySelectorAll('.tabbar button').forEach(b => {
+    if (b.dataset.tab === state.tab) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  const titles = { library: 'Ex Libris', series: 'Series', stats: 'Statistics', quotes: 'Quotes', more: 'More' };
+  document.getElementById('navTitle').textContent = titles[state.tab] || 'Ex Libris';
+  const sc = document.getElementById('screen');
+  if (state.tab === 'library') renderLib(sc);
+  else if (state.tab === 'series') renderSeries(sc);
+  else if (state.tab === 'stats') renderStats(sc);
+  else if (state.tab === 'quotes') renderQuotes(sc);
+  else renderMore(sc);
+}
+
+function renderLib(sc) {
+  const all = owned();
+  const q = state.search.trim().toLowerCase();
+  const list = all.filter(b => {
+    if (state.shelf !== 'all' && b.shelfId !== state.shelf) return false;
+    if (q && ![b.title, b.author, b.publisher, b.isbn, b.series].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const pages = all.reduce((s, b) => s + (b.pages || 0), 0);
+
+  sc.innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><div class="v">${all.length}</div><div class="l">Volumes</div></div>
+      <div class="kpi"><div class="v">${pages.toLocaleString('en-IN')}</div><div class="l">Pages</div></div>
+      <div class="kpi"><div class="v">${all.filter(b=>b.status==='finished').length}</div><div class="l">Finished</div></div>
+    </div>
+    <input class="search" id="mSearch" type="search" placeholder="Search title, author, publisher, ISBN…" value="${esc(state.search)}">
+    <div class="chips">
+      <button type="button" class="chip" aria-pressed="${state.shelf==='all'}" onclick="setShelfM('all')">All (${all.length})</button>
+      ${state.shelves.map(s => `<button type="button" class="chip" aria-pressed="${state.shelf===s.id}" onclick="setShelfM('${esc(s.id)}')">${esc(s.name)} (${all.filter(b=>b.shelfId===s.id).length})</button>`).join('')}
+    </div>
+    <div class="grid">
+      ${list.map(b => `
+        <article class="poster-card" onclick="openSheet('${esc(b.id)}')">
+          <div class="poster">
+            ${posterHtml(b)}
+            ${b.lentTo ? '<span class="p-badge">Lent</span>' : (b.status==='finished' ? '<span class="p-badge">Read</span>' : '')}
+          </div>
+          <div class="p-title">${esc(b.title)}</div>
+          <div class="p-sub">${esc(b.author)}</div>
+        </article>`).join('')}
+    </div>`;
+
+  document.getElementById('mSearch').addEventListener('input', e => {
+    state.search = e.target.value;
+    renderLib(sc);
+    const inp = document.getElementById('mSearch');
+    inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+  });
+}
+
+function renderSeries(sc) {
+  const m = {};
+  owned().filter(b => !!b.series).forEach(b => { m[b.series] = m[b.series] || []; m[b.series].push(b); });
+  const entries = Object.entries(m).sort((a, b) => b[1].length - a[1].length);
+  sc.innerHTML = entries.map(([name, books]) => `
+    <div class="card">
+      <h2>${esc(name)} (${books.length})</h2>
+      <div class="grid">
+        ${books.map(b => `
+          <article class="poster-card" onclick="openSheet('${esc(b.id)}')">
+            <div class="poster">${posterHtml(b)}${b.volume ? `<span class="p-badge">#${esc(b.volume)}</span>` : ''}</div>
+            <div class="p-title">${esc(b.title)}</div>
+          </article>`).join('')}
+      </div>
+    </div>`).join('') || '<div class="card"><p>No series yet.</p></div>';
+}
+
+function renderStats(sc) {
+  const all = owned();
+  const count = fn => { const m = {}; all.forEach(b => { const k = fn(b); if (k) m[k] = (m[k]||0) + 1; }); return Object.entries(m).sort((a,b) => b[1]-a[1]); };
+  const authors = count(b => b.author).slice(0, 8);
+  const pubs = count(b => /oxford|oup/i.test(b.publisher||'') ? 'Oxford Univ. Press' : (/penguin/i.test(b.publisher||'') ? 'Penguin' : b.publisher)).slice(0, 7);
+  const bars = (rows, cls='') => {
+    const mx = Math.max(1, ...rows.map(r => r[1]));
+    return rows.map(([k, v]) => `<div class="bar-row"><span>${esc(k)}</span><div class="bar-bg"><div class="bar-fg ${cls}" style="width:${(v/mx)*100}%"></div></div><span class="mono" style="text-align:right;font-size:12px">${v}</span></div>`).join('');
+  };
+  sc.innerHTML = `
+    <div class="card"><h2>Top Authors</h2>${bars(authors)}</div>
+    <div class="card"><h2>Top Publishers</h2>${bars(pubs, 'blue')}</div>`;
+}
+
+function renderQuotes(sc) {
+  const all = [];
+  state.books.forEach(b => (b.quotes||[]).forEach(q => all.push({ ...q, title: b.title, author: b.author, bookId: b.id })));
+  sc.innerHTML = all.length ? all.map(q => `
+    <div class="card">
+      <p style="color:var(--ink);font-style:italic">“${esc(q.text)}”</p>
+      <div style="font-size:12.5px;color:var(--hi)">${esc(q.title)} — ${esc(q.author)}${q.page ? ' · p. ' + q.page : ''}</div>
+    </div>`).join('') : '<div class="card"><p>No quotes saved yet. Open any book to add notes or quotes.</p></div>';
+}
+
+function renderMore(sc) {
+  const lent = owned().filter(b => !!b.lentTo);
+  const wish = state.books.filter(b => b.status === 'wishlist');
+  sc.innerHTML = `
+    <div class="card">
+      <h2>Lent Out (${lent.length})</h2>
+      ${lent.length ? lent.map(b => `<div style="display:flex;justify-content:space-between;align-items:center"><span>${esc(b.title)} → <strong style="color:var(--hi)">${esc(b.lentTo)}</strong></span><button type="button" class="nav-pill" onclick="returnBookM('${esc(b.id)}')">Return</button></div>`).join('') : '<p style="font-size:13.5px">All physical copies are on your shelves.</p>'}
+    </div>
+    <div class="card">
+      <h2>Wishlist (${wish.length})</h2>
+      ${wish.length ? wish.map(b => `<div style="display:flex;justify-content:space-between;align-items:center"><span>${esc(b.title)}</span><button type="button" class="nav-pill green" onclick="acquireM('${esc(b.id)}')">Acquired</button></div>`).join('') : '<p style="font-size:13.5px">No wishlist items yet.</p>'}
+    </div>
+    <div class="card">
+      <h2>Library Data &amp; View</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button type="button" class="nav-pill green" onclick="document.getElementById('csvInputM').click()">Import CSV / JSON</button>
+        <button type="button" class="nav-pill" onclick="exportJsonM()">Export JSON</button>
+        <a class="nav-pill" href="desktop.html">Desktop version</a>
+      </div>
+      <div class="mono" style="font-size:11.5px;color:var(--muted)">Updated 23 Dec 2026, 17:18 IST</div>
+    </div>`;
+}
+
+const sheet = document.getElementById('sheet');
+function openSheet(id) {
+  const b = state.books.find(x => String(x.id) === String(id));
+  if (!b) return;
+  const pct = b.pages ? Math.min(100, Math.round(((b.currentPage||0)/b.pages)*100)) : 0;
+  sheet.innerHTML = `
+    <div class="sheet-head"><h2>${esc(b.title)}</h2><button type="button" class="nav-pill" onclick="sheet.close()">Done</button></div>
+    <div class="sheet-body">
+      <div style="display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;align-items:start">
+        <div class="poster" style="width:92px">${posterHtml(b)}</div>
+        <div style="display:grid;gap:4px;font-size:13px">
+          <div style="color:var(--hi);font-weight:700;font-size:15px">${esc(b.author)}</div>
+          <div>${esc(shelfName(b.shelfId))} · ${esc(b.format || 'Paperback')}</div>
+          <div>${esc(b.publisher || '—')} ${b.year ? '(' + b.year + ')' : ''}</div>
+          <div class="mono" style="font-size:11.5px">${b.pages || '—'}p · ISBN ${esc(b.isbn || '—')}</div>
+        </div>
+      </div>
+      <div class="chips">
+        ${['unread','reading','finished','wishlist'].map(st => `<button type="button" class="chip" aria-pressed="${b.status===st}" onclick="setStM('${esc(b.id)}','${st}')">${st}</button>`).join('')}
+      </div>
+      ${b.description ? `<p style="font-size:13.5px;color:var(--ink-1);margin:0">${esc(b.description)}</p>` : ''}
+      <div class="field">
+        <label>Progress (${b.currentPage || 0} / ${b.pages || 0}p · ${pct}%)</label>
+        <div style="display:flex;gap:8px">
+          <input id="mPg" type="number" min="0" max="${b.pages || 5000}" value="${b.currentPage || 0}" style="flex:1">
+          <button type="button" class="nav-pill green" onclick="logPgM('${esc(b.id)}')">Log</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Lend Physical Copy</label>
+        ${b.lentTo ? `<div style="display:flex;justify-content:space-between;align-items:center"><span>Lent to <strong>${esc(b.lentTo)}</strong></span><button type="button" class="nav-pill green" onclick="returnBookM('${esc(b.id)}',true)">Returned</button></div>`
+          : `<div style="display:flex;gap:8px"><input id="mLend" placeholder="Borrower name" style="flex:1"><button type="button" class="nav-pill" onclick="lendM('${esc(b.id)}')">Lend</button></div>`}
+      </div>
+    </div>`;
+  sheet.showModal();
+}
+
+function openAddSheet() {
+  sheet.innerHTML = `
+    <div class="sheet-head"><h2>Add Book</h2><button type="button" class="nav-pill" onclick="sheet.close()">Cancel</button></div>
+    <form id="mAddForm" class="sheet-body">
+      <div class="field"><label>Title *</label><input id="maTitle" required></div>
+      <div class="field"><label>Author *</label><input id="maAuth" required></div>
+      <div class="field"><label>ISBN-13</label><input id="maIsbn"></div>
+      <div class="field"><label>Pages</label><input id="maPages" type="number"></div>
+      <div class="field"><label>Shelf</label><select id="maShelf">${state.shelves.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></div>
+      <button type="submit" class="nav-pill green" style="padding:11px;width:100%">Save to Library</button>
+    </form>`;
+  sheet.showModal();
+  document.getElementById('mAddForm').addEventListener('submit', e => {
+    e.preventDefault();
+    state.books.unshift({
+      id: 'bk_' + Date.now(), title: document.getElementById('maTitle').value.trim(),
+      author: document.getElementById('maAuth').value.trim(), isbn: document.getElementById('maIsbn').value.trim(),
+      pages: parseInt(document.getElementById('maPages').value, 10) || 0, currentPage: 0,
+      shelfId: document.getElementById('maShelf').value, format: 'Paperback', status: 'unread',
+      rating: 0, review: '', description: '', lentTo: '', addedAt: new Date().toISOString().slice(0,10), quotes: []
+    });
+    save(); sheet.close(); render(); toast('Book added.');
+  });
+}
+
+function setShelfM(s) { state.shelf = s; render(); }
+function setStM(id, st) { const b = state.books.find(x => String(x.id)===String(id)); if (!b) return; b.status = st; if (st==='finished') b.currentPage = b.pages || b.currentPage; save(); openSheet(id); render(); }
+function logPgM(id) { const b = state.books.find(x => String(x.id)===String(id)); if (!b) return; b.currentPage = parseInt(document.getElementById('mPg').value,10)||0; if (b.pages && b.currentPage >= b.pages) b.status='finished'; else if (b.currentPage > 0 && b.status==='unread') b.status='reading'; save(); openSheet(id); render(); toast('Saved.'); }
+function lendM(id) { const b = state.books.find(x => String(x.id)===String(id)); const n = document.getElementById('mLend').value.trim(); if (!b || !n) return; b.lentTo = n; b.lentDate = new Date().toISOString().slice(0,10); save(); openSheet(id); render(); toast('Lent to ' + n); }
+function returnBookM(id, reopen=false) { const b = state.books.find(x => String(x.id)===String(id)); if (!b) return; b.lentTo=''; b.lentDate=''; save(); if (reopen) openSheet(id); render(); toast('Returned.'); }
+function acquireM(id) { const b = state.books.find(x => String(x.id)===String(id)); if (!b) return; b.status='unread'; save(); render(); toast('Moved to library.'); }
+function exportJsonM() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({books:state.books,shelves:state.shelves},null,2)],{type:'application/json'})); a.download='ex-libris-backup.json'; a.click(); }
+
+document.querySelectorAll('.tabbar button').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; render(); }));
+document.getElementById('btnAddM').addEventListener('click', openAddSheet);
+document.getElementById('btnImportM').addEventListener('click', () => document.getElementById('csvInputM').click());
+document.getElementById('csvInputM').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const txt = String(r.result||'').replace(/^\uFEFF/,'');
+      if (f.name.toLowerCase().endsWith('.json')) {
+        const d = JSON.parse(txt); state.books = Array.isArray(d) ? d : (d.books || []);
+        save(); render(); toast(`Imported ${state.books.length} books.`);
+      } else {
+        toast('Tip: open Desktop version for full CSV column mapping, or drop JSON here.');
+      }
+    } catch (err) { toast('Invalid file.'); }
+  };
+  r.readAsText(f);
+  e.target.value = '';
+});
+
+load();
+render();
+</script>
+</body>
+</html>
