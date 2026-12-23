@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#14181C">
 <title>Ex Libris Mobile</title>
-<script src="books.js"></script>
+<script src="books.js?v=3"></script>
 <style>
 :root {
   --bg: #14181C;
@@ -224,7 +224,7 @@ function load() {
       const p = JSON.parse(raw);
       if (p && Array.isArray(p.books) && p.books.length) {
         const initMap = Object.fromEntries((INITIAL.books || []).map(x => [String(x.id), x.coverUrl || '']));
-        state.books = p.books.map(b => (!b.coverUrl && initMap[String(b.id)]) ? Object.assign({}, b, { coverUrl: initMap[String(b.id)] }) : b);
+        state.books = p.books.map(b => initMap[String(b.id)] ? Object.assign({}, b, { coverUrl: initMap[String(b.id)] }) : b);
         state.shelves = p.shelves?.length ? p.shelves : JSON.parse(JSON.stringify(INITIAL.shelves));
         state.lendingHistory = p.lendingHistory || [];
         state.goal = Object.assign(state.goal, p.goal || {});
@@ -244,7 +244,8 @@ function save() {
 }
 function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.hidden = false; clearTimeout(window._mt); window._mt = setTimeout(() => t.hidden = true, 2400); }
-function coverUrl(b) { if (b && b.coverUrl) return b.coverUrl; const c = String((b&&b.isbn)||'').replace(/[^0-9Xx]/g,''); return c ? `https://covers.openlibrary.org/b/isbn/${c}-M.jpg?default=false` : ''; }
+function proxyCover(u) { return (!u || u.includes('wsrv.nl')) ? u : `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=320&q=80&output=webp`; }
+function coverUrl(b) { if (b && b.coverUrl) return proxyCover(b.coverUrl); const c = String((b&&b.isbn)||'').replace(/[^0-9Xx]/g,''); return c ? proxyCover(`https://covers.openlibrary.org/b/isbn/${c}-M.jpg?default=false`) : ''; }
 function posterHtml(b) {
   const fb = `<div class="poster-fb"><div class="t">${esc(b.title)}</div><div class="a">${esc(b.author)}</div></div>`;
   const u = coverUrl(b);
@@ -369,7 +370,7 @@ function renderMore(sc) {
         <button type="button" class="nav-pill" onclick="exportJsonM()">Export JSON</button>
         <a class="nav-pill" href="desktop.html">Desktop version</a>
       </div>
-      <div class="mono" style="font-size:11.5px;color:var(--muted)">Updated 23 Dec 2026, 17:32 IST</div>
+      <div class="mono" style="font-size:11.5px;color:var(--muted)">Updated 23 Dec 2026, 19:12 IST</div>
     </div>`;
 }
 

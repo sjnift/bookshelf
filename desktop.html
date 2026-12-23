@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
-<script src="books.js"></script>
+<script src="books.js?v=3"></script>
 <style>
 :root {
   --bg: #141017;
@@ -343,7 +343,7 @@ footer {
   <section class="tiles" id="overviewTiles" aria-label="Library overview"></section>
   <main id="mainContent"></main>
   <footer>
-    <span>Updated 23 Dec 2026, 17:32 IST · <a href="mobile.html">Phone version</a> · <button type="button" class="linkish" id="footSettingsBtn">Settings</button></span>
+    <span>Updated 23 Dec 2026, 19:12 IST · <a href="mobile.html">Phone version</a> · <button type="button" class="linkish" id="footSettingsBtn">Settings</button></span>
     <span class="mono">Drop a newer Bookshelf CSV anytime · Covers via Open Library</span>
   </footer>
 </div>
@@ -379,7 +379,7 @@ function load() {
       const p = JSON.parse(raw);
       if (p && Array.isArray(p.books) && p.books.length) {
         const initMap = Object.fromEntries((INITIAL.books || []).map(x => [String(x.id), x.coverUrl || '']));
-        state.books = p.books.map(b => (!b.coverUrl && initMap[String(b.id)]) ? Object.assign({}, b, { coverUrl: initMap[String(b.id)] }) : b);
+        state.books = p.books.map(b => initMap[String(b.id)] ? Object.assign({}, b, { coverUrl: initMap[String(b.id)] }) : b);
         state.shelves = Array.isArray(p.shelves) && p.shelves.length ? p.shelves : JSON.parse(JSON.stringify(INITIAL.shelves));
         state.lendingHistory = Array.isArray(p.lendingHistory) ? p.lendingHistory : [];
         state.goal = Object.assign(state.goal, p.goal || {});
@@ -419,13 +419,17 @@ function shelfName(id) {
   return s ? s.name : 'General';
 }
 
+function proxyCover(u) {
+  if (!u || u.includes('wsrv.nl')) return u;
+  return `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=360&q=82&output=webp`;
+}
 function coverUrl(bOrIsbn, size = 'L') {
   if (bOrIsbn && typeof bOrIsbn === 'object') {
-    if (bOrIsbn.coverUrl) return bOrIsbn.coverUrl;
+    if (bOrIsbn.coverUrl) return proxyCover(bOrIsbn.coverUrl);
     bOrIsbn = bOrIsbn.isbn;
   }
   const clean = String(bOrIsbn || '').replace(/[^0-9Xx]/g, '');
-  return clean ? `https://covers.openlibrary.org/b/isbn/${clean}-${size}.jpg?default=false` : '';
+  return clean ? proxyCover(`https://covers.openlibrary.org/b/isbn/${clean}-${size}.jpg?default=false`) : '';
 }
 
 function starsStr(r) {
