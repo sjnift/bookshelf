@@ -12,7 +12,7 @@
 <meta property="og:url" content="https://sjnift.github.io/bookshelf/">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="books.js?v=6"></script>
+<script src="books.js?v=7"></script>
 <script src="sync.js?v=6"></script>
 <style>
 :root {
@@ -261,6 +261,7 @@ function save() {
   if (window.ExSync) ExSync.persistLocal(payload);
   else { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); } catch (e) { toast('Storage full.'); } }
 }
+function fmtYear(y) { const n = Number(y); if (!n) return ''; return n < 0 ? Math.abs(n) + ' BCE' : String(n); }
 function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.hidden = false; clearTimeout(window._mt); window._mt = setTimeout(() => t.hidden = true, 2400); }
 function normImgM(u) {
@@ -434,10 +435,14 @@ function renderStats(sc) {
   sc.innerHTML = `
     <div class="card"><h2>Top Authors</h2>${bars(authors)}</div>
     <div class="card"><h2>Top Publishers</h2>${bars(pubs, 'blue')}</div>
-    <div class="card"><h2>Publication Decades</h2>${(() => {
-      const dm = {};
-      all.forEach(b => { const y = parseInt(b.year,10); if (y>=1800 && y<=2035) { const k = Math.floor(y/10)*10+'s'; dm[k]=(dm[k]||0)+1; } });
-      return bars(Object.entries(dm).sort((a,b)=>a[0].localeCompare(b[0])));
+    <div class="card"><h2>Original Publication Eras</h2>${(() => {
+      const bk = [
+        ['Ancient (BCE)', y => y < 0], ['1–1799', y => y >= 1 && y < 1800],
+        ['1800s', y => y >= 1800 && y < 1900], ['1900–1949', y => y >= 1900 && y < 1950],
+        ['1950–1979', y => y >= 1950 && y < 1980], ['1980–1999', y => y >= 1980 && y < 2000],
+        ['2000–2009', y => y >= 2000 && y < 2010], ['2010–2026', y => y >= 2010 && y <= 2035]
+      ];
+      return bars(bk.map(([l,f]) => [l, all.filter(b => b.year !== '' && b.year !== null && f(Number(b.year))).length]).filter(r => r[1]>0));
     })()}</div>`;
 }
 
@@ -490,7 +495,7 @@ function renderMore(sc) {
         <a class="nav-pill" href="desktop.html">Desktop version</a>
         <a class="nav-pill" href="https://sjnift.github.io/bogie1946/" target="_blank" rel="noopener">Credits Roll</a>
       </div>
-      <div class="mono" style="font-size:11.5px;color:var(--muted)">Updated 23 Dec 2026, 20:00 IST</div>
+      <div class="mono" style="font-size:11.5px;color:var(--muted)">Updated 23 Dec 2026, 22:00 IST</div>
     </div>`;
 }
 
@@ -508,7 +513,7 @@ function openSheet(id) {
         <div style="display:grid;gap:4px;font-size:13px">
           <div style="color:var(--hi);font-weight:700;font-size:15px">${esc(b.author)}</div>
           <div>${esc(shelfName(b.shelfId))} · ${esc(b.format || 'Paperback')}</div>
-          <div>${esc(b.publisher || '—')} ${b.year ? '(' + b.year + ')' : ''}</div>
+          <div>${esc(b.publisher || '—')} ${b.year ? '(' + fmtYear(b.year) + ')' : ''}</div>
           <div class="mono" style="font-size:11.5px">${b.pages || '—'}p · ISBN ${esc(b.isbn || '—')}</div>
         </div>
       </div>
